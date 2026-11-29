@@ -299,7 +299,7 @@ classDiagram
 
 ### 7.4. GUI 클래스 구조 (A 담당, 구현 예정)
 
-GUI 클래스는 백엔드의 `GameManager`와 `BattleManager`가 공개한 메서드만 호출하고, 결과는 `GameView`·`ActionResult`의 읽기 전용 데이터로만 받는다. 아래 도식은 모듈 경계를 보이기 위한 설계안이며 메서드 이름은 구현 중 바뀔 수 있다.
+GUI 클래스는 백엔드의 `GameManager`가 공개한 메서드만 호출하고, 결과는 `GameView`·`ActionResult`의 읽기 전용 데이터로만 받는다. 아래 도식은 모듈 경계를 보이기 위한 설계안이며 메서드 이름은 구현 중 바뀔 수 있다.
 
 ```mermaid
 classDiagram
