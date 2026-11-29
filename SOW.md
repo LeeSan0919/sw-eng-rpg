@@ -196,7 +196,13 @@ classDiagram
     BattleManager --> Inventory
     BattleManager --> BattleAction
     BattleManager ..> ActionResult
-    Main --> BattleManager
+    GameManager --> GameState
+    GameManager --> BattleManager
+    GameManager --> Region
+    GameState --> Hacker
+    GameState --> Inventory
+    GameState --> Region
+    Main --> GameManager
     class GameCharacter {
         -String name
         -int healthPoint
@@ -235,6 +241,29 @@ classDiagram
         +Snapshot state
         +List~BattleEvent~ events
     }
+    class GameManager {
+        -GameState state
+        -BattleManager battle
+        +moveTo(Region target) OperationResult
+        +performBattleAction(BattleAction action) ActionResult
+        +completeBattlePresentation(int turn) OperationResult
+        +getView() GameView
+    }
+    class GameState {
+        -Region currentRegion
+        -EnumSet~Region~ clearedRegions
+        +isUnlocked(Region region) boolean
+        +isCleared(Region region) boolean
+    }
+    class Region {
+        <<enumeration>>
+        HIDEOUT
+        WEB
+        FILE
+        AUTH
+        CORE
+        +createEnemy() SecurityProgram
+    }
 ```
 
 `Snapshot`과 `BattleEvent`는 `ActionResult` 내부의 변경 불가능한 중첩 클래스이다. GUI는 원본 캐릭터 참조 대신 이 데이터를 사용한다. `Inventory.useRecovery(GameCharacter)`는 같은 패키지의 게임 로직에서 호출한다. 필드가 private이라는 점만으로 GUI의 변경이 차단되는 것은 아니므로, 공개 setter와 캐릭터 참조를 GUI에서 사용하지 않는 연결 원칙을 지킨다.
@@ -243,9 +272,6 @@ classDiagram
 
 | 클래스 | 역할 | 담당 |
 |---|---|---|
-| GameState | 해커·인벤토리·현재 위치·지역 진행 상태 보관 | B |
-| Region | 지역 ID·이름·해금 조건·적 정의 | B |
-| GameManager | 이동·전투 진입·종료 후 진행·정비·저장 요청 연결 | B |
 | SaveManager | 파일 변환·검증·저장·복원 | B |
 | GameFrame | 전체 GUI 및 화면 전환 | A |
 | MapPanel | 지역 표시와 선택 | A |
@@ -269,7 +295,7 @@ classDiagram
 | unlockedRegionIds | Set<String> | 중복 없는 접근 가능 지역 ID; 예정 |
 | clearedRegionIds | Set<String> | 중복 없는 공략 완료 지역 ID; 예정 |
 
-화면의 전투 Snapshot에는 `playerHp`, `playerMaxHp`, `playerStrength`, `playerLevel`, `experience`, `requiredExperience`, `enemyHp`, `enemyMaxHp`, `charge`, `turn`, `recoveryCount`, `outcome`을 포함한다. 적 이름·종류 ID는 전투 진입 시 화면에 별도로 제공하도록 설계한다.
+화면의 전투 Snapshot에는 `playerHp`, `playerMaxHp`, `playerStrength`, `playerLevel`, `experience`, `requiredExperience`, `enemyHp`, `enemyMaxHp`, `charge`, `turn`, `recoveryCount`, `outcome`을 포함한다. 적 이름·종류 ID는 Snapshot에 넣지 않고 `getEnemyName()`·`getEnemyTypeId()`로 따로 제공한다(8.3).
 
 ### 7.4. GUI 클래스 구조 (A 담당, 구현 예정)
 
@@ -309,7 +335,7 @@ classDiagram
     }
     class MapPanel {
         +update(GameView view) void
-        -onRegionSelected(String regionId) void
+        -onRegionSelected(Region region) void
     }
     class BattlePanel {
         -Timer timer
@@ -335,7 +361,7 @@ classDiagram
 |---|---|---|---|
 | GameFrame | showStart, showMap, showBattle, showResult | startNewGame, loadGame, saveGame, getView | 창 하나에 `CardLayout`으로 화면 전환 |
 | MapPanel | update, onRegionSelected | moveTo | 실패한 `OperationResult`는 message만 안내 |
-| BattlePanel | startBattle, onAction, playEvents, showEvent, updateButtons | performBattleAction, completeBattlePresentation, canAct·canCallAiAgent·canUseRecovery | 8.2 절차를 그대로 구현. can 계열 3개는 8.3에 추가 요청 |
+| BattlePanel | startBattle, onAction, playEvents, showEvent, updateButtons | performBattleAction, completeBattlePresentation, canAct·canCallAiAgent·canUseRecovery | 8.2 절차를 그대로 구현 |
 | InventoryPanel | open, close, onUse | 전투 중 performBattleAction(USE_RECOVERY), 전투 밖 useRecoveryItem | 조회만 하면 턴 소비 없음. 별도 창이 아니라 GameFrame 위에 덮는 패널(10.1) |
 | ImageManager | get | 없음 | 한 번 읽은 이미지는 Map에 보관(NFR-02), 없으면 대체 표시 |
 
@@ -371,26 +397,30 @@ GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는�
 
 현재 `BattleManager`는 요청을 단일 GUI 이벤트 흐름에서 순차 처리하는 것을 전제로 한다. 연출 완료 콜백은 자신이 시작된 전투 객체를 대상으로 하며, 새 전투에 이전 콜백을 전달하지 않는다. GUI 타이머를 사용하고 화면 스레드에서 대기용 `Thread.sleep()`을 호출하지 않는다.
 
-### 8.3. 탐험 및 저장 인터페이스 설계안
+### 8.3. 탐험 및 저장 인터페이스
 
-아래 API와 자료형은 아직 구현되지 않았으며, GUI 연결 전에 공동 확정한다.
+startNewGame, saveGame, loadGame을 제외한 아래 API는 GameManager에 구현되어 있다.
 
 | GameManager 메서드 | 반환형 | 계약 |
 |---|---|---|
 | startNewGame() | void | 플레이 상태를 초기화; 진행 중 게임 교체는 UI 확인 이후 수행 |
 | getView() | GameView | 플레이어·위치·지역 상태·수량의 읽기 전용 복사 |
-| moveTo(String regionId) | OperationResult | 접근 검증 후 이동; 필요하면 전투 시작 |
+| moveTo(Region target) | OperationResult | 접근 검증 후 이동; 필요하면 전투 시작 |
+| isInBattle() | boolean | 진행 중인 전투가 있으면 true |
 | performBattleAction(BattleAction action) | ActionResult | 현재 BattleManager에 위임 |
-| completeBattlePresentation(int turn) | boolean | 연출 완료와 전투 종료 후 지역 갱신 연결 |
+| getBattleSnapshot() | Snapshot | 진행 중인 전투의 현재 상태 |
+| getEnemyName() | String | 현재 전투의 적 이름; 전투 밖이면 "" |
+| getEnemyTypeId() | String | 이미지 선택용 적 종류 ID; 전투 밖이면 "" |
+| completeBattlePresentation(int turn) | OperationResult | 연출 완료와 전투 종료 후 지역 갱신 연결; 승리 시 공략 처리, 패배 시 은신처 복귀 |
 | canAct() | boolean | 진행 중인 전투가 있고 연출 대기 중이 아니면 true, 전투 밖이면 false. 현재 BattleManager에 위임 |
 | canCallAiAgent() | boolean | canAct()가 true이고 충전이 3이면 true. 현재 BattleManager에 위임 |
 | canUseRecovery() | boolean | canAct()가 true이고 복구 프로그램을 쓸 수 있으면(수량 1 이상, HP가 최대 미만) true. 현재 BattleManager에 위임 |
 | restAtHideout() | OperationResult | 위치·전투 상태 확인 후 회복 |
 | useRecoveryItem() | OperationResult | 전투 밖 회복; 전투 중은 performBattleAction 사용 |
-| saveGame(Path path) | OperationResult | 전투 밖 저장 |
-| loadGame(Path path) | OperationResult | 파일 전체 검증 후 상태 교체 |
+| saveGame(Path path) | OperationResult | 전투 밖 저장 (구현 예정) |
+| loadGame(Path path) | OperationResult | 파일 전체 검증 후 상태 교체 (구현 예정) |
 
-`GameView`와 `OperationResult`는 별도 파일 수를 줄이기 위해 `GameManager` 내부의 읽기 전용 중첩 클래스로 정의하는 안을 사용한다. `OperationResult`는 success, message, view를 포함한다. 전투 결과인 `ActionResult`에 전투 밖의 가짜 적 정보를 넣지 않는다.
+`GameView`와 `OperationResult`는 별도 파일 수를 줄이기 위해 `GameManager` 내부의 읽기 전용 중첩 클래스로 정의한다. `OperationResult`는 success, message, view를 포함한다. 전투 결과인 `ActionResult`에 전투 밖의 가짜 적 정보를 넣지 않는다.
 
 ### 8.4. 인터페이스 설계 근거
 
@@ -607,7 +637,6 @@ stateDiagram-v2
 4. 재전투 허용 여부, 복구 프로그램 추가 지급, 패배 시 복귀·회복 규칙.
 5. 전투 밖 저장 제한과 Properties 저장 형식.
 6. GUI 연출 시간(10.3 이벤트 종류별 초기값), 이미지 리소스 목록과 실제 파일 경로(10.4).
-7. 전투 진입 시 적 이름·종류 ID를 어떤 자료형으로 넘길지.
-8. 지도 연결 구조: 지도 그림(은신처→웹·파일 서버→인증 서버→중앙 서버)과 5.1 검토안(은신처→웹 서버→파일·인증 서버→중앙 서버)이 다르다. 어느 쪽에 맞출지 정한다.
+7. 지도 연결 구조: 지도 그림(은신처→웹·파일 서버→인증 서버→중앙 서버)과 5.1 검토안(은신처→웹 서버→파일·인증 서버→중앙 서버)이 다르다. 어느 쪽에 맞출지 정한다.
 
 위 항목을 합의하면 검토안 표기를 정리하고 문서 버전을 1.0으로 갱신한다.
