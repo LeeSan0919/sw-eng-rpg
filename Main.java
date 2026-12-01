@@ -1,8 +1,11 @@
 package swg_eng_rpg;
 
 import java.util.Scanner;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 public class Main {
+    private static final Path SAVE_PATH = Paths.get("saves", "save.properties");
     public static void main(String[] args) {
         GameManager game = new GameManager("해커");
         System.out.println("=== 해커 RPG: 네트워크 탐험 ===");
@@ -17,11 +20,11 @@ public class Main {
                 }
                 String input = scanner.nextLine().trim();
                 if (input.equals("0")) {
-                    System.out.println("게임을 종료합니다. 저장 기능은 아직 없습니다.");
+                    System.out.println("게임을 종료합니다. 마지막 저장 이후의 진행은 보존되지 않습니다.");
                     return;
                 }
                 if (game.isInBattle()) handleBattle(game, input);
-                else handleMap(game, input);
+                else handleMap(game, input, scanner);
             }
         }
     }
@@ -39,11 +42,11 @@ public class Main {
             else status = "잠김: " + region.getUnlockCondition();
             System.out.println((i + 1) + ". " + region.getDisplayName() + " [" + status + "]");
         }
-        System.out.println("6. 은신처 정비\n7. 인벤토리 확인\n8. 복구 프로그램 사용\n0. 종료");
+        System.out.println("6. 은신처 정비\n7. 인벤토리 확인\n8. 복구 프로그램 사용\n9. 저장\n10. 불러오기\n11. 새 게임\n0. 종료");
         if (view.gameCleared) System.out.println("[전체 공략 완료]");
     }
 
-    private static void handleMap(GameManager game, String input) {
+    private static void handleMap(GameManager game, String input, Scanner scanner) {
         switch (input) {
             case "1": printResult(game.moveTo(Region.HIDEOUT)); break;
             case "2": printResult(game.moveTo(Region.WEB)); break;
@@ -53,8 +56,24 @@ public class Main {
             case "6": printResult(game.restAtHideout()); break;
             case "7": showInventory(game.getView()); break;
             case "8": printResult(game.useRecoveryItem()); break;
-            default: System.out.println("0~8 중 하나를 입력하세요.");
+            case "9": printResult(game.saveGame(SAVE_PATH)); break;
+            case "10":
+                if (confirm(scanner, "현재 진행 대신 저장된 게임을 불러올까요?"))
+                    printResult(game.loadGame(SAVE_PATH));
+                break;
+            case "11":
+                if (confirm(scanner, "현재 진행을 초기화하고 새 게임을 시작할까요?")) {
+                    game.startNewGame();
+                    System.out.println("새 게임을 시작했습니다. 기존 저장 파일은 유지됩니다.");
+                }
+                break;
+            default: System.out.println("0~11 중 하나를 입력하세요.");
         }
+    }
+
+    private static boolean confirm(Scanner scanner, String message) {
+        System.out.print(message + " (y 입력 시 진행) > ");
+        return scanner.hasNextLine() && scanner.nextLine().trim().equalsIgnoreCase("y");
     }
 
     private static void showBattle(GameManager game) {

@@ -17,6 +17,38 @@ public class GameState {
         clearedRegions = EnumSet.noneOf(Region.class);
     }
 
+    private GameState(Hacker player, Inventory inventory, Region current,
+                      Set<Region> cleared) {
+        this.player = player;
+        this.inventory = inventory;
+        this.currentRegion = current;
+        this.clearedRegions = EnumSet.noneOf(Region.class);
+        this.clearedRegions.addAll(cleared);
+    }
+
+    /** 현재 게임과 독립된 상태를 만들고 지역 간 일관성을 검증한다. */
+    static GameState restore(Hacker player, Inventory inventory, Region current,
+                             Set<Region> cleared, Set<Region> unlocked) {
+        if (player == null || inventory == null || current == null
+                || cleared == null || unlocked == null || cleared.contains(Region.HIDEOUT)) {
+            throw new IllegalArgumentException("저장된 지역 정보가 올바르지 않습니다.");
+        }
+        GameState restored = new GameState(player, inventory, current, cleared);
+        for (Region region : Region.values()) {
+            if (restored.isCleared(region) && !restored.isUnlocked(region)) {
+                throw new IllegalArgumentException("공략 순서가 해금 조건과 맞지 않습니다.");
+            }
+            if (unlocked.contains(region) != restored.isUnlocked(region)) {
+                throw new IllegalArgumentException("저장된 접근 권한이 공략 상태와 맞지 않습니다.");
+            }
+        }
+        if (!restored.isUnlocked(current)
+                || (current.isBattleRegion() && !restored.isCleared(current))) {
+            throw new IllegalArgumentException("전투 밖에서 저장할 수 없는 위치입니다.");
+        }
+        return restored;
+    }
+
     Hacker player() { return player; }
     Inventory inventory() { return inventory; }
 

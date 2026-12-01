@@ -1,15 +1,49 @@
 package swg_eng_rpg;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
 public class GameManager {
-    private final GameState state;
+    private GameState state;
     private BattleManager battle;
     private Region battleRegion;
 
     public GameManager(String playerName) { state = new GameState(playerName); }
+    /** UI에서 초기화 확인을 받은 뒤 호출한다. 저장 파일은 삭제하지 않는다. */
+    public void startNewGame() {
+        if (isInBattle()) throw new IllegalStateException("전투 중에는 새 게임을 시작할 수 없습니다.");
+        state = new GameState(state.player().getName());
+        battle = null;
+        battleRegion = null;
+    }
+
+    public OperationResult saveGame(Path path) {
+        if (isInBattle()) return result(false, "전투 중에는 저장할 수 없습니다.");
+        try {
+            SaveManager.save(path, state);
+            return result(true, "저장 완료: " + path.toAbsolutePath());
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
+            return result(false, "저장 실패: " + e.getMessage());
+        }
+    }
+
+    public OperationResult loadGame(Path path) {
+        if (isInBattle()) return result(false, "전투 중에는 불러올 수 없습니다.");
+        try {
+            GameState loaded = SaveManager.load(path);
+            // 파일 전체가 검증된 뒤에만 현재 플레이 상태를 교체한다.
+            state = loaded;
+            battle = null;
+            battleRegion = null;
+            return result(true, "불러오기 완료: " + state.getCurrentRegion().getDisplayName());
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
+            return result(false, "불러오기 실패: " + e.getMessage());
+        }
+    }
+
     public boolean isInBattle() { return battle != null; }
 
     // 전투 밖, 연출 대기 중, 종료된 전투에서는 false를 반환한다.
