@@ -7,6 +7,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 public class GameManager {
+    private static final int FIRST_CLEAR_RECOVERY_REWARD = 1;
     private GameState state;
     private BattleManager battle;
     private Region battleRegion;
@@ -101,8 +102,17 @@ public class GameManager {
         String message;
         if (outcome == ActionResult.Outcome.VICTORY) {
             // 경험치는 BattleManager에서 이미 지급했으므로 다시 지급하지 않는다.
+            boolean firstClear = !state.isCleared(finishedRegion);
             state.markCleared(finishedRegion);
             message = finishedRegion.getDisplayName() + " 공략 완료!";
+            if (firstClear) {
+                int added = state.inventory().addRecovery(FIRST_CLEAR_RECOVERY_REWARD);
+                if (added > 0) {
+                    message += " 최초 공략 보상: 복구 프로그램 +" + added + "개.";
+                } else {
+                    message += " 복구 프로그램 보유 한도에 도달하여 보상을 추가하지 못했습니다.";
+                }
+            }
             if (finishedRegion == Region.WEB) {
                 message += " 파일 서버와 인증 서버가 열렸습니다.";
             } else if (finishedRegion == Region.FILE || finishedRegion == Region.AUTH) {

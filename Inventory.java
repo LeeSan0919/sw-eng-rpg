@@ -19,6 +19,16 @@ public class Inventory {
 
     public int getRecoveryCount() { return recoveryCount; }
 
+    /** 보상 지급용. 보유 한도를 넘지 않는 실제 추가 수량을 반환한다. */
+    int addRecovery(int amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("추가 수량은 음수일 수 없습니다.");
+        }
+        int added = Math.min(amount, Integer.MAX_VALUE - recoveryCount);
+        recoveryCount += added;
+        return added;
+    }
+
     public boolean canUseRecovery(GameCharacter target) {
         return target != null && !target.isDead() && recoveryCount > 0
                 && target.getHealthPoint() < target.getMaxHealthPoint();
