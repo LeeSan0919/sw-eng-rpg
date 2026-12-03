@@ -20,8 +20,8 @@ public final class ImageManager {
         load("hacker.ultimate", "거대한 로봇과 복면 해커.png");
         load("firewall.idle", "핑크 방화벽의 거구 히어로.png");
         load("firewall.hit", "방화벽, 강타에 날아가다 (1).png");
-        load("hideout.bg", "은신처.png");
-        load("map.bg", "지도.png");
+        load("hideout.bg", "은신처_v2_현재.png");
+        load("map.bg", "지도_v3_현재.png");
     }
 
     /** 화면 크기에 맞추지 않은 원본 그림. 없으면 null(호출한 쪽이 직접 크기를 맞추고 보관한다). */
