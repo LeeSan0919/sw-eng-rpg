@@ -38,7 +38,7 @@ public final class GameFrame extends JFrame {
     }
     private void failStartup(Throwable e){busy=false;JOptionPane.showMessageDialog(this,"화면 준비 실패: "+e.getMessage());dispose();}
     private void initialize(ImageManager images){
-        map=new MapPanel(this);hideout=new HideoutPanel(this,images);battle=new BattlePanel(this,game,images);
+        map=new MapPanel(this,images);hideout=new HideoutPanel(this,images);battle=new BattlePanel(this,game,images);
         root.add(map,"MAP");root.add(hideout,"HIDEOUT");root.add(battle,"BATTLE");root.add(startPanel(),"START");
         busy=false;show("START");
         if(!images.getMissingFiles().isEmpty())message.setText("일부 이미지가 없습니다. 실행 폴더의 images를 확인하세요. 대체 그림으로 플레이할 수 있습니다.");
