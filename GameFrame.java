@@ -87,5 +87,4 @@ public final class GameFrame extends JFrame {
             }
         }.execute();
     }
-    public static void main(String[] args){SwingUtilities.invokeLater(()->new GameFrame().setVisible(true));}
 }
