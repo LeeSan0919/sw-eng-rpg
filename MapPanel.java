@@ -13,16 +13,17 @@ import javax.swing.*;
 public final class MapPanel extends JPanel {
     /** 지도 그림의 크기. 아래 좌표는 모두 이 그림의 픽셀 기준이다. */
     private static final int IMAGE_W = 1536, IMAGE_H = 1024;
-    private static final int PLATE_W = 210, PLATE_H = 38;
+    private static final int PLATE_W = 180, PLATE_H = 36;
 
     /** 노드 그림이 차지하는 영역 {왼쪽, 위, 오른쪽, 아래}. 그림을 바꾸면 여기만 다시 잰다. */
     private static final Map<Region, int[]> NODE = new EnumMap<>(Region.class);
     static {
-        NODE.put(Region.HIDEOUT, new int[]{20, 415, 390, 600});
-        NODE.put(Region.WEB, new int[]{410, 435, 695, 590});
-        NODE.put(Region.FILE, new int[]{715, 250, 1045, 420});
-        NODE.put(Region.AUTH, new int[]{750, 525, 1085, 700});
-        NODE.put(Region.CORE, new int[]{1130, 370, 1515, 600});
+        // 그림에서 초록 빛이 있는 범위를 계산한 값에 번진 빛을 덮도록 사방 16픽셀을 더했다.
+        NODE.put(Region.HIDEOUT, new int[]{40, 440, 312, 600});
+        NODE.put(Region.WEB, new int[]{408, 440, 648, 592});
+        NODE.put(Region.FILE, new int[]{760, 264, 1008, 424});
+        NODE.put(Region.AUTH, new int[]{808, 552, 1064, 720});
+        NODE.put(Region.CORE, new int[]{1216, 400, 1536, 608});
     }
 
     /** 연결선: from 지역에서 to 지역으로. elbowX는 선이 꺾이는 세로선의 x. */
@@ -38,16 +39,16 @@ public final class MapPanel extends JPanel {
     }
 
     private static final Link[] LINKS = {
-            new Link(Region.HIDEOUT, Region.WEB, 400),
-            new Link(Region.WEB, Region.FILE, 705),
-            new Link(Region.WEB, Region.AUTH, 705),
-            new Link(Region.FILE, Region.CORE, 1100),
-            new Link(Region.AUTH, Region.CORE, 1100),
+            new Link(Region.HIDEOUT, Region.WEB, 360),
+            new Link(Region.WEB, Region.FILE, 704),
+            new Link(Region.WEB, Region.AUTH, 704),
+            new Link(Region.FILE, Region.CORE, 1140),
+            new Link(Region.AUTH, Region.CORE, 1140),
     };
 
     private static final Color LINE_DIM = new Color(85, 95, 85);
     /** 흑백 덧그림을 노드 영역보다 넓히는 폭과, 가장자리에서 흐려지는 폭(화면 픽셀). */
-    private static final int TILE_PAD = 28, TILE_FADE = 24;
+    private static final int TILE_PAD = 28, TILE_FADE = 24, NO_FADE = 1000;
 
     private final BufferedImage background;
     private BufferedImage scaled;
@@ -192,7 +193,10 @@ public final class MapPanel extends JPanel {
                     int lum = (int) (0.3 * ((rgb >> 16) & 255) + 0.59 * ((rgb >> 8) & 255) + 0.11 * (rgb & 255));
                     int dim = (int) (lum * 0.6);
                     // 안쪽은 흑백으로 덮고, 가장자리 TILE_FADE 픽셀 구간에서 서서히 투명해져 경계선이 보이지 않는다.
-                    int edge = Math.min(Math.min(x, w - 1 - x), Math.min(y, h - 1 - y));
+                    // 화면 가장자리에 닿은 쪽은 흐리지 않고 끝까지 덮는다.
+                    int left = x1 == 0 ? NO_FADE : x, right = x2 == getWidth() ? NO_FADE : w - 1 - x;
+                    int top = y1 == 0 ? NO_FADE : y, bottom = y2 == getHeight() ? NO_FADE : h - 1 - y;
+                    int edge = Math.min(Math.min(left, right), Math.min(top, bottom));
                     int alpha = Math.min(255, 255 * edge / TILE_FADE);
                     tile.setRGB(x, y, (alpha << 24) | (dim << 16) | (dim << 8) | dim);
                 }
@@ -223,6 +227,7 @@ public final class MapPanel extends JPanel {
         boolean lit = view != null && (link.from == Region.HIDEOUT || view.clearedRegions.contains(link.from));
         int ax = sx(centerX(link.from)), ay = sy(centerY(link.from));
         int bx = sx(centerX(link.to)), by = sy(centerY(link.to));
+        if (Math.abs(ay - by) < 12) by = ay; // 거의 같은 높이면 계단 없이 직선으로 잇는다
         int ex = sx(link.elbowX);
         int[] xs = {ax, ex, ex, bx}, ys = {ay, ay, by, by};
         if (lit) {
@@ -280,7 +285,7 @@ public final class MapPanel extends JPanel {
             setBorderPainted(false);
             setFocusPainted(false);
             setOpaque(false);
-            setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+            setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
         }
 
         @Override
