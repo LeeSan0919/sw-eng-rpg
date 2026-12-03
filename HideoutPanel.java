@@ -45,18 +45,29 @@ public final class HideoutPanel extends JPanel {
     }
 
     private JPanel buildBottom(GameFrame frame) {
-        JPanel bottom = new JPanel(new GridLayout(0, 1, 0, 10));
+        // 왼쪽 아래: 상태와 정비, 오른쪽 아래: 탐험 시작
+        JPanel bottom = new JPanel(new BorderLayout(20, 0));
         bottom.setOpaque(false);
+
+        JPanel left = new JPanel(new GridLayout(0, 1, 0, 8));
+        left.setOpaque(false);
+        status.setHorizontalAlignment(SwingConstants.LEFT);
         status.setForeground(GameFrame.ACCENT);
-        bottom.add(status);
-        JPanel buttons = new JPanel(new FlowLayout());
-        buttons.setOpaque(false);
+        left.add(status);
+        JPanel restRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        restRow.setOpaque(false);
         rest.addActionListener(e -> frame.rest());
-        buttons.add(rest);
+        restRow.add(rest);
+        left.add(restRow);
+        bottom.add(left, BorderLayout.WEST);
+
         JButton explore = GameFrame.button("탐험 시작");
+        explore.setPreferredSize(new Dimension(190, 54));
         explore.addActionListener(e -> frame.explore());
-        buttons.add(explore);
-        bottom.add(buttons);
+        JPanel right = new JPanel(new BorderLayout());
+        right.setOpaque(false);
+        right.add(explore, BorderLayout.SOUTH);
+        bottom.add(right, BorderLayout.EAST);
         return bottom;
     }
 
