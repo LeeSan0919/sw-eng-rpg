@@ -20,17 +20,12 @@ public final class ImageManager {
         load("hacker.ultimate", "거대한 로봇과 복면 해커.png");
         load("firewall.idle", "핑크 방화벽의 거구 히어로.png");
         load("firewall.hit", "방화벽, 강타에 날아가다 (1).png");
-        load("map", "형광 경로의 네트워크 지도-1.png");
-        // 지도 그림 아래쪽의 은신처 장면(램프·모니터·책상)을 오려서 은신처 화면 배경으로 쓴다.
-        crop("hideout.room", "map", 545, 700, 582, 231);
+        load("hideout.bg", "은신처.png");
     }
 
-    /** 이미 읽은 그림의 일부를 새 키로 등록한다. 원본이 없거나 범위를 벗어나면 등록하지 않는다. */
-    private void crop(String key, String sourceKey, int x, int y, int width, int height) {
-        BufferedImage source = originals.get(sourceKey);
-        if (source != null && x + width <= source.getWidth() && y + height <= source.getHeight()) {
-            originals.put(key, source.getSubimage(x, y, width, height));
-        }
+    /** 화면 크기에 맞추지 않은 원본 그림. 없으면 null(호출한 쪽이 직접 크기를 맞추고 보관한다). */
+    public BufferedImage original(String key) {
+        return originals.get(key);
     }
 
     private void load(String key, String name) {
