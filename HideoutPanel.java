@@ -6,29 +6,58 @@ import java.awt.image.BufferedImage;
 import javax.swing.*;
 
 /**
- * 은신처 화면. 왼쪽 위에 스테이터스, 그 아래 왼쪽 아래에 줄인 은신처 그림, 오른쪽에 인벤토리를 둔다.
+ * 은신처 화면. 은신처 그림을 화면 전체 배경으로 깔고, 그 위에 왼쪽 스테이터스와 오른쪽 인벤토리를 올린다.
+ * 그림의 컴퓨터와 캐릭터는 왼쪽 아래에 있고, 스테이터스는 그 바로 위에 놓인다.
  * 체력 회복과 복구 프로그램 사용은 GameFrame을 거쳐 GameManager가 처리한다.
  */
 public final class HideoutPanel extends JPanel {
     private static final Color PANEL = new Color(7, 9, 7);
     private static final Color DIM = new Color(90, 100, 90);
     private static final Color SLOT = new Color(14, 17, 14);
-    /** 왼쪽 열(스테이터스와 은신처 그림)의 너비. 그림 비율이 3:2라 그림 높이는 이 값의 3분의 2다. */
+    /** 왼쪽 열(스테이터스)의 너비. */
     private static final int LEFT_WIDTH = 420;
+    /** 스테이터스 아래에 비워 두는 높이. 배경 그림의 컴퓨터와 캐릭터가 이 자리에 보인다. */
+    private static final int SCENE_HEIGHT = 281;
 
+    private final BufferedImage background;
+    private BufferedImage scaledBackground;
     private final JButton rest = GameFrame.button("정비");
     private final StatusBox status = new StatusBox();
     private final InventoryBox inventory;
 
     public HideoutPanel(GameFrame frame, ImageManager images) {
+        background = images.original("hideout.bg");
         setLayout(new BorderLayout(0, 12));
         setBackground(GameFrame.BG);
         setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
         inventory = new InventoryBox(frame);
 
         add(buildTitle(), BorderLayout.NORTH);
-        add(buildCenter(images), BorderLayout.CENTER);
+        add(buildCenter(), BorderLayout.CENTER);
         add(buildBottom(frame), BorderLayout.SOUTH);
+    }
+
+    /** 은신처 그림을 화면에 가득 채운다. 컴퓨터와 캐릭터가 있는 왼쪽 아래가 잘리지 않게 왼쪽·아래 기준으로 맞춘다. */
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        if (background == null || getWidth() <= 0 || getHeight() <= 0) return;
+        if (scaledBackground == null || scaledBackground.getWidth() != getWidth() || scaledBackground.getHeight() != getHeight()) {
+            scaledBackground = fill(background, getWidth(), getHeight());
+        }
+        g.drawImage(scaledBackground, 0, 0, null);
+    }
+
+    private static BufferedImage fill(BufferedImage source, int width, int height) {
+        double ratio = Math.max((double) width / source.getWidth(), (double) height / source.getHeight());
+        int w = (int) Math.ceil(source.getWidth() * ratio), h = (int) Math.ceil(source.getHeight() * ratio);
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.drawImage(source, 0, height - h, w, h, null);
+        g.dispose();
+        return out;
     }
 
     /** 지도 그림의 "> 네트워크 지도" 제목처럼 밑줄 있는 제목. */
@@ -43,16 +72,16 @@ public final class HideoutPanel extends JPanel {
         return row;
     }
 
-    /** 왼쪽 열은 위에 스테이터스, 아래에 줄인 은신처 그림. 오른쪽은 인벤토리. */
-    private JPanel buildCenter(ImageManager images) {
+    /** 왼쪽 열은 스테이터스와 그 아래의 빈 자리(배경 그림의 장면이 보인다). 오른쪽은 인벤토리. */
+    private JPanel buildCenter() {
         JPanel center = new JPanel(new BorderLayout(20, 0));
         center.setOpaque(false);
 
-        // 스테이터스가 그림 바로 위에 붙도록 둘을 묶어 왼쪽 아래에 둔다.
+        // 스테이터스가 장면 바로 위에 오도록 빈 자리와 묶어 왼쪽 아래에 둔다.
         JPanel stack = new JPanel(new BorderLayout(0, 14));
         stack.setOpaque(false);
         stack.add(status, BorderLayout.NORTH);
-        stack.add(new Picture(images.original("hideout.bg")), BorderLayout.CENTER);
+        stack.add(Box.createRigidArea(new Dimension(LEFT_WIDTH, SCENE_HEIGHT)), BorderLayout.CENTER);
         JPanel left = new JPanel(new BorderLayout());
         left.setOpaque(false);
         left.add(stack, BorderLayout.SOUTH);
@@ -185,57 +214,6 @@ public final class HideoutPanel extends JPanel {
             g.setColor(DIM);
             g.drawRect(0, y, w - 1, h - 1);
         }
-    }
-
-    // ---- 줄인 은신처 그림 ----
-
-    /** 은신처 그림을 줄여서 왼쪽 아래에 맞춰 그린다. 크기가 같으면 다시 줄이지 않는다. */
-    private static final class Picture extends JComponent {
-        private final BufferedImage source;
-        private BufferedImage scaled;
-
-        Picture(BufferedImage source) {
-            this.source = source;
-            setBorder(BorderFactory.createLineBorder(GameFrame.ACCENT, 2));
-            int inner = LEFT_WIDTH - 4;
-            setPreferredSize(new Dimension(LEFT_WIDTH, inner * 2 / 3 + 4));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Insets in = getInsets();
-            int w = getWidth() - in.left - in.right, h = getHeight() - in.top - in.bottom;
-            g.setColor(PANEL);
-            g.fillRect(in.left, in.top, w, h);
-            if (source == null || w <= 0 || h <= 0) return;
-            double ratio = Math.min((double) w / source.getWidth(), (double) h / source.getHeight());
-            int tw = Math.max(1, (int) Math.round(source.getWidth() * ratio));
-            int th = Math.max(1, (int) Math.round(source.getHeight() * ratio));
-            if (scaled == null || scaled.getWidth() != tw || scaled.getHeight() != th) scaled = shrink(source, tw, th);
-            g.drawImage(scaled, in.left, in.top + h - th, null);
-        }
-    }
-
-    /** 큰 그림을 한 번에 확 줄이면 거칠어지므로 절반씩 줄여 가며 목표 크기에 맞춘다. */
-    private static BufferedImage shrink(BufferedImage source, int width, int height) {
-        BufferedImage current = source;
-        int w = source.getWidth(), h = source.getHeight();
-        while (w / 2 >= width && h / 2 >= height) {
-            w /= 2;
-            h /= 2;
-            current = resize(current, w, h);
-        }
-        return resize(current, width, height);
-    }
-
-    private static BufferedImage resize(BufferedImage source, int width, int height) {
-        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.drawImage(source, 0, 0, width, height, null);
-        g.dispose();
-        return out;
     }
 
     // ---- 인벤토리 ----
