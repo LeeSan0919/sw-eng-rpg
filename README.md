@@ -61,27 +61,16 @@ java -Dfile.encoding=UTF-8 -cp out swg_eng_rpg.Main
 | 규칙 | `BattleManager`, `GameState`, `Region`, `Inventory` | 전투 진행, 게임 상태, 지역과 해금 조건, 도구 |
 | 규칙 | `GameCharacter`, `Hacker`, `SecurityProgram` | 캐릭터(해커와 적) |
 | 규칙 | `SaveManager`, `ActionResult`, `BattleAction` | 저장 형식, 전투 결과, 전투 행동 종류 |
-| 그 밖 | `images/`, `test/AcceptanceTest.java`, `run.bat` | 그림, 규칙 검사, 실행 파일 |
+| 그 밖 | `images/`, `run.bat` | 그림, 실행 파일 |
 
 패키지 이름은 `swg_eng_rpg`이다. 설계 문서는 `SOW.md`(작업 명세서), 제안서는 `proposal.md`에 있다.
-
-## 규칙 검사
-
-화면 없이 게임 규칙과 그림 목록을 확인하는 검사가 있다.
-
-```
-javac -encoding UTF-8 -d out *.java test/*.java
-java -ea -cp out swg_eng_rpg.AcceptanceTest
-```
-
-끝에 `실패 0개`가 나오면 정상이다. 저장 파일은 임시 폴더에만 쓴다. 반드시 저장소 폴더에서 실행한다(그림을 `images/` 기준으로 찾는다).
 
 ## 팀 작업 규칙
 
 - 작업을 시작하기 전에 `git pull`을 먼저 한다. 끝나면 커밋하고 push한다.
 - GitHub 웹의 "Add files via upload"로 파일을 올리지 않는다. 같은 파일을 두 사람이 고치면 한쪽 수정이 통째로 덮어써진다.
 - 담당: 화면(GUI)은 태영준, 규칙(백엔드)은 이산이다. 상대 담당 파일이나 `GameManager`의 메서드를 바꿀 때는 먼저 알린다.
-- 그림을 추가·수정·제거할 때는 `images/README.md`의 순서를 따른다. `ImageManager`, 그림 목록표, `SOW.md`를 같이 고치고, 규칙 검사가 빠뜨린 것을 알려 준다.
+- 그림을 추가·수정·제거할 때는 `images/README.md`의 순서를 따른다. `ImageManager`, 그림 목록표, `SOW.md`를 같이 고친다.
 - `out/`과 `saves/`는 커밋하지 않는다(`.gitignore`에 들어 있다).
 
 ## 알려진 한계
