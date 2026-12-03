@@ -14,7 +14,7 @@ public final class HideoutPanel extends JPanel {
     private static final Color SLOT = new Color(14, 17, 14);
 
     private final JLabel status = new JLabel("", SwingConstants.CENTER);
-    private final JButton rest = GameFrame.button("은신처 정비");
+    private final JButton rest = GameFrame.button("정비");
     private final InventoryBox inventory;
 
     public HideoutPanel(GameFrame frame, ImageManager images) {
