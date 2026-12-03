@@ -15,6 +15,7 @@ public final class GameFrame extends JFrame {
     private final JLabel message=new JLabel(" ");
     private final Path savePath=Paths.get("saves","save.properties");
     private MapPanel map;
+    private HideoutPanel hideout;
     private BattlePanel battle;
     private JPanel resultPanel;
     private boolean busy=true,started;
@@ -37,8 +38,8 @@ public final class GameFrame extends JFrame {
     }
     private void failStartup(Throwable e){busy=false;JOptionPane.showMessageDialog(this,"화면 준비 실패: "+e.getMessage());dispose();}
     private void initialize(ImageManager images){
-        map=new MapPanel(this);battle=new BattlePanel(this,game,images);
-        root.add(map,"MAP");root.add(battle,"BATTLE");root.add(startPanel(),"START");
+        map=new MapPanel(this);hideout=new HideoutPanel(this,images);battle=new BattlePanel(this,game,images);
+        root.add(map,"MAP");root.add(hideout,"HIDEOUT");root.add(battle,"BATTLE");root.add(startPanel(),"START");
         busy=false;show("START");
         if(!images.getMissingFiles().isEmpty())message.setText("일부 이미지가 없습니다. 실행 폴더의 images를 확인하세요. 대체 그림으로 플레이할 수 있습니다.");
     }
@@ -52,24 +53,29 @@ public final class GameFrame extends JFrame {
     }
     private void show(String screen){current=screen;cards.show(root,screen);}
     private boolean confirm(String text){return JOptionPane.showConfirmDialog(this,text,"확인",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;}
-    public void newGame(){if(busy||game.isInBattle())return;if(started&&!confirm("현재 진행을 초기화할까요? 기존 저장 파일은 유지됩니다."))return;battle.cancel();game.startNewGame();started=true;message.setText("새 게임을 시작했습니다.");showMap();}
+    public void newGame(){if(busy||game.isInBattle())return;if(started&&!confirm("현재 진행을 초기화할까요? 기존 저장 파일은 유지됩니다."))return;battle.cancel();game.startNewGame();started=true;message.setText("새 게임을 시작했습니다.");showCurrent();}
     private void showMap(){map.update(game.getView());show("MAP");}
-    public void moveTo(Region region){if(busy)return;GameManager.OperationResult r=game.moveTo(region);message.setText(r.message);if(!r.success)return;if(game.isInBattle()){battle.start();show("BATTLE");}else showMap();}
-    public void rest(){if(busy)return;message.setText(game.restAtHideout().message);showMap();}
+    private void showHideout(){hideout.update(game.getView());show("HIDEOUT");}
+    /** 현재 위치가 은신처면 은신처 화면을, 아니면 지도를 보여 준다(SOW 10.1). */
+    private void showCurrent(){if(game.getView().currentRegion==Region.HIDEOUT)showHideout();else showMap();}
+    /** 은신처 화면의 "탐험 시작". 위치는 그대로 두고 지도만 보여 준다. */
+    public void explore(){if(!busy)showMap();}
+    public void moveTo(Region region){if(busy)return;GameManager.OperationResult r=game.moveTo(region);message.setText(r.message);if(!r.success)return;if(game.isInBattle()){battle.start();show("BATTLE");}else showCurrent();}
+    public void rest(){if(busy)return;message.setText(game.restAtHideout().message);showCurrent();}
     public void openInventory(){
         if(busy||!started||(game.isInBattle()&&battle.isPresenting()))return;
         GameManager.GameView v=game.getView();boolean usable=v.inBattle?game.canUseRecovery():v.hp>0&&v.hp<v.maxHp&&v.recoveryCount>0;
         setGlassPane(new InventoryPanel(this,v,usable));getGlassPane().setVisible(true);getGlassPane().requestFocusInWindow();
     }
     public void closeOverlay(){if(!busy){getGlassPane().setVisible(false);root.requestFocusInWindow();}}
-    public void useRecovery(){if(busy)return;if(game.isInBattle())battle.perform(BattleAction.USE_RECOVERY);else{message.setText(game.useRecoveryItem().message);showMap();}}
+    public void useRecovery(){if(busy)return;if(game.isInBattle())battle.perform(BattleAction.USE_RECOVERY);else{message.setText(game.useRecoveryItem().message);showCurrent();}}
     public void finishBattle(ActionResult result,GameManager.OperationResult completed){
         if(resultPanel!=null)root.remove(resultPanel);
         resultPanel=new JPanel(new GridBagLayout());resultPanel.setBackground(BG);JPanel contents=new JPanel(new GridLayout(0,1,10,18));contents.setOpaque(false);
         String heading=result.state.outcome==ActionResult.Outcome.DEFEAT?"접속 종료 · 은신처 복귀":completed.view.gameCleared?"모든 시스템 공략 완료":"시스템 공략 성공";
         JLabel title=new JLabel(heading,SwingConstants.CENTER);title.setForeground(ACCENT);title.setFont(new Font(Font.SANS_SERIF,Font.BOLD,25));contents.add(title);
         JTextArea info=new JTextArea(completed.message+"\n레벨 "+completed.view.level+" · 경험치 "+completed.view.experience+"/"+completed.view.requiredExperience+" · 복구 프로그램 "+completed.view.recoveryCount+"개",4,42);info.setLineWrap(true);info.setWrapStyleWord(true);info.setEditable(false);info.setBackground(BG);info.setForeground(Color.WHITE);contents.add(info);
-        JButton next=button(completed.view.gameCleared?"지도에서 확인 / 저장":"계속하기");next.addActionListener(e->showMap());contents.add(next);resultPanel.add(contents);root.add(resultPanel,"RESULT");show("RESULT");message.setText(completed.message);
+        JButton next=button(completed.view.gameCleared?"지도에서 확인 / 저장":"계속하기");next.addActionListener(e->showCurrent());contents.add(next);resultPanel.add(contents);root.add(resultPanel,"RESULT");show("RESULT");message.setText(completed.message);
     }
     public void save(){if(!busy&&started&&!game.isInBattle())fileOperation(false);}
     public void load(){if(busy||game.isInBattle())return;if(started&&!confirm("현재 진행 대신 저장된 게임을 불러올까요?"))return;fileOperation(true);}
@@ -80,7 +86,7 @@ public final class GameFrame extends JFrame {
         new SwingWorker<GameManager.OperationResult,Void>(){
             protected GameManager.OperationResult doInBackground(){return loading?game.loadGame(savePath):game.saveGame(savePath);}
             protected void done(){
-                try{GameManager.OperationResult r=get();message.setText(r.message);if(r.success&&loading){battle.cancel();started=true;showMap();}else if(!r.success)JOptionPane.showMessageDialog(GameFrame.this,r.message,"파일 처리 실패",JOptionPane.WARNING_MESSAGE);}
+                try{GameManager.OperationResult r=get();message.setText(r.message);if(r.success&&loading){battle.cancel();started=true;showCurrent();}else if(!r.success)JOptionPane.showMessageDialog(GameFrame.this,r.message,"파일 처리 실패",JOptionPane.WARNING_MESSAGE);}
                 catch(InterruptedException e){Thread.currentThread().interrupt();message.setText("파일 작업이 중단되었습니다.");}
                 catch(ExecutionException e){message.setText("파일 작업 실패: "+e.getCause().getMessage());}
                 finally{busy=false;blocker.setVisible(false);root.requestFocusInWindow();}

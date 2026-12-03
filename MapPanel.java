@@ -9,7 +9,6 @@ public final class MapPanel extends JPanel {
     private final EnumMap<Region, JButton> regions = new EnumMap<>(Region.class);
     private final JLabel status = new JLabel();
     private final JLabel location = new JLabel();
-    private final JButton rest = GameFrame.button("은신처 정비");
 
     public MapPanel(GameFrame frame) {
         setLayout(new BorderLayout(12, 12)); setBackground(GameFrame.BG);
@@ -21,7 +20,6 @@ public final class MapPanel extends JPanel {
         nodes.add(row(frame, Region.FILE, Region.AUTH)); nodes.add(row(frame, Region.CORE));
         add(nodes, BorderLayout.CENTER);
         JPanel controls = new JPanel(new FlowLayout()); controls.setOpaque(false);
-        rest.addActionListener(e -> frame.rest()); controls.add(rest);
         JButton inventory=GameFrame.button("인벤토리");inventory.addActionListener(e->frame.openInventory());controls.add(inventory);
         JButton save=GameFrame.button("저장");save.addActionListener(e->frame.save());controls.add(save);
         JButton load=GameFrame.button("불러오기");load.addActionListener(e->frame.load());controls.add(load);
@@ -42,6 +40,5 @@ public final class MapPanel extends JPanel {
             b.setText(r.getDisplayName()+"  ["+state+"]"+(v.currentRegion==r?"  ◀ 현재":""));
             b.setEnabled(unlocked);b.setToolTipText(r.getUnlockCondition());
         }
-        rest.setEnabled(v.currentRegion==Region.HIDEOUT && v.hp<v.maxHp);
     }
 }
