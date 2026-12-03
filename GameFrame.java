@@ -12,7 +12,7 @@ public final class GameFrame extends JFrame {
     private final GameManager game=new GameManager("해커");
     private final CardLayout cards=new CardLayout();
     private final JPanel root=new JPanel(cards);
-    private final JLabel message=new JLabel(" ");
+    private final TerminalBar message=new TerminalBar();
     private final Path savePath=Paths.get("saves","save.properties");
     private MapPanel map;
     private HideoutPanel hideout;
@@ -25,7 +25,7 @@ public final class GameFrame extends JFrame {
         super("해커 RPG · 네트워크 탐험");
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);setSize(1040,780);setMinimumSize(new Dimension(960,720));setLocationRelativeTo(null);
         JPanel loading=new JPanel(new GridBagLayout());loading.add(new JLabel("이미지를 준비하고 있습니다…"));root.add(loading,"LOADING");
-        add(root,BorderLayout.CENTER);message.setBorder(BorderFactory.createEmptyBorder(8,15,8,15));add(message,BorderLayout.SOUTH);cards.show(root,"LOADING");
+        add(root,BorderLayout.CENTER);add(message,BorderLayout.SOUTH);cards.show(root,"LOADING");
         addWindowListener(new WindowAdapter(){public void windowClosing(WindowEvent e){if(busy)return;if(confirm("게임을 종료할까요? 마지막 저장 이후 진행은 보존되지 않습니다.")){if(battle!=null)battle.cancel();dispose();}}});
         new SwingWorker<ImageManager,Void>(){
             protected ImageManager doInBackground(){return new ImageManager();}
