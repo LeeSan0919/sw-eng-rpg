@@ -33,6 +33,7 @@ public final class AcceptanceTest {
         t16Defeat(tmp);
         t14SaveLoad(tmp);
         t15BadFiles(tmp);
+        imagesAreListed();
         System.out.println("통과 " + passed + "개, 실패 " + failed + "개");
         if (failed > 0) System.exit(1);
     }
@@ -257,6 +258,17 @@ public final class AcceptanceTest {
             check(!g.loadGame(p).success, "T-15 거절: " + kv[0] + "=" + kv[1]);
         }
         check(sameView(before, g.getView()), "T-15 거절 뒤 기존 상태 유지");
+    }
+
+    /** 그림 점검: ImageManager가 읽는 그림이 모두 있고, images/와 images/archive/의 그림이 모두 images/README.md에 적혀 있다. 저장소 폴더에서 실행해야 한다. */
+    static void imagesAreListed() throws IOException {
+        check(new ImageManager().getMissingFiles().isEmpty(), "ImageManager가 읽는 그림이 모두 있다: " + new ImageManager().getMissingFiles());
+        String list = new String(Files.readAllBytes(java.nio.file.Paths.get("images", "README.md")), StandardCharsets.UTF_8);
+        for (String folder : new String[]{"images", "images/archive"}) {
+            try (java.nio.file.DirectoryStream<Path> pngs = Files.newDirectoryStream(java.nio.file.Paths.get(folder), "*.png")) {
+                for (Path png : pngs) check(list.contains(png.getFileName().toString()), "images/README.md에 적혀 있다: " + png);
+            }
+        }
     }
 
     // ---- 도우미 ----

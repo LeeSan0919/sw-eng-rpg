@@ -67,21 +67,21 @@ java -Dfile.encoding=UTF-8 -cp out swg_eng_rpg.Main
 
 ## 규칙 검사
 
-화면 없이 게임 규칙을 확인하는 검사 100개가 있다.
+화면 없이 게임 규칙과 그림 목록을 확인하는 검사가 있다.
 
 ```
 javac -encoding UTF-8 -d out *.java test/*.java
 java -ea -cp out swg_eng_rpg.AcceptanceTest
 ```
 
-끝에 `통과 100개, 실패 0개`가 나오면 정상이다. 저장 파일은 임시 폴더에만 쓴다.
+끝에 `실패 0개`가 나오면 정상이다. 저장 파일은 임시 폴더에만 쓴다. 반드시 저장소 폴더에서 실행한다(그림을 `images/` 기준으로 찾는다).
 
 ## 팀 작업 규칙
 
 - 작업을 시작하기 전에 `git pull`을 먼저 한다. 끝나면 커밋하고 push한다.
 - GitHub 웹의 "Add files via upload"로 파일을 올리지 않는다. 같은 파일을 두 사람이 고치면 한쪽 수정이 통째로 덮어써진다.
 - 담당: 화면(GUI)은 태영준, 규칙(백엔드)은 이산이다. 상대 담당 파일이나 `GameManager`의 메서드를 바꿀 때는 먼저 알린다.
-- 그림을 바꾸면 `ImageManager`의 파일 이름과 `MapPanel`의 `NODE` 좌표(지도 그림 속 노드 위치)를 같이 확인한다.
+- 그림을 추가·수정·제거할 때는 `images/README.md`의 순서를 따른다. `ImageManager`, 그림 목록표, `SOW.md`를 같이 고치고, 규칙 검사가 빠뜨린 것을 알려 준다.
 - `out/`과 `saves/`는 커밋하지 않는다(`.gitignore`에 들어 있다).
 
 ## 알려진 한계
