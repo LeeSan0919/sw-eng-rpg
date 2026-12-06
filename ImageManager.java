@@ -18,8 +18,9 @@ public final class ImageManager {
         load("hacker.idle", "검은 후드, 하얀 가면의 해커-2.png");
         load("hacker.attack", "형광 코드 발사하는 가면 해커-4.png");
         load("hacker.ultimate", "거대한 로봇과 복면 해커.png");
-        load("firewall.idle", "핑크 방화벽의 거구 히어로.png");
-        load("firewall.hit", "방화벽, 강타에 날아가다 (1).png");
+        load("firewall.idle", "방화벽_v2_현재.png");
+        load("antivirus.idle", "백신 프로그램_v1_현재.png");
+        load("auth_guard.idle", "인증 관리자_v1_현재.png");
         load("hideout.bg", "은신처_v3_현재.png");
         load("map.bg", "지도_v3_현재.png");
     }
@@ -56,6 +57,8 @@ public final class ImageManager {
         Graphics2D g = canvas.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         BufferedImage source = originals.get(key);
+        // 피격 그림(.hit)이 없는 적은 평상시 그림(.idle)으로 대신한다.
+        if (source == null && key.endsWith(".hit")) source = originals.get(key.replace(".hit", ".idle"));
         if (source != null) {
             double ratio = Math.min((double) width/source.getWidth(), (double) height/source.getHeight());
             int w = Math.max(1, (int)(source.getWidth()*ratio));
