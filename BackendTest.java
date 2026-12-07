@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.stream.Stream;
 
@@ -34,6 +35,8 @@ public final class BackendTest {
             tests.run("저장 복원 및 새 게임", () -> tests.roundTrip(temporary));
             tests.run("손상된 저장 파일에서 현재 상태 보호", () -> tests.invalidSaves(temporary));
             tests.run("전투 중 저장 차단 및 쓰기 실패 보호", () -> tests.saveGuards(temporary));
+            tests.run("지역 ID 대소문자 호환", () -> tests.regionIdCompatibility(temporary));
+            tests.run("중복 저장 항목 거절 및 상태 보존", () -> tests.duplicateSaveKeys(temporary));
         } finally {
             // 이 테스트가 만든 임시 폴더 안의 파일만 정리한다.
             try (Stream<Path> paths = Files.walk(temporary)) {
@@ -190,6 +193,46 @@ public final class BackendTest {
         GameManager outside = new GameManager("해커");
         check(!outside.saveGame(file.resolve("child.properties")).success, "파일 아래에 저장 성공으로 처리됨");
         check(Arrays.equals(before, Files.readAllBytes(file)), "저장 실패로 기존 파일 훼손");
+    }
+
+    private void regionIdCompatibility(Path directory) throws Exception {
+        GameManager g = new GameManager("호환 검사 해커");
+        win(g, Region.WEB);
+        String expected = state(g);
+        Path file = directory.resolve("region-case.properties");
+        check(g.saveGame(file).success, "기준 저장 실패");
+        Properties data = new Properties();
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { data.load(reader); }
+        check(data.getProperty("world.currentRegionId").equals("web"), "기존 소문자 저장 형식 변경됨");
+        for (String key : new String[]{"world.currentRegionId", "world.clearedRegionIds",
+                "world.unlockedRegionIds"}) {
+            data.setProperty(key, data.getProperty(key).toUpperCase(Locale.ROOT));
+        }
+        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) { data.store(writer, "test"); }
+        GameManager loaded = new GameManager("다른 해커");
+        check(loaded.loadGame(file).success && state(loaded).equals(expected), "명세서의 대문자 ID 복원 실패");
+        data.setProperty("world.clearedRegionIds", "web,WEB");
+        try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) { data.store(writer, "test"); }
+        check(!loaded.loadGame(file).success && state(loaded).equals(expected), "대소문자 혼합 중복 지역 허용됨");
+    }
+
+    private void duplicateSaveKeys(Path directory) throws Exception {
+        GameManager g = new GameManager("중복 검사 해커");
+        win(g, Region.WEB);
+        String before = state(g);
+        Path file = directory.resolve("duplicate.properties");
+        check(g.saveGame(file).success, "기준 저장 실패");
+        String original = Files.readString(file, StandardCharsets.UTF_8);
+        // 같은 값, 다른 값, 이스케이프된 키 모두 Properties가 해석한 키 기준으로 거절한다.
+        for (String duplicate : new String[]{"saveVersion=1", "player.hp=1",
+                "player\\.hp: 1", "world.currentRegionId=hideout"}) {
+            Files.writeString(file, original + "\n" + duplicate + "\n", StandardCharsets.UTF_8);
+            GameManager.OperationResult result = g.loadGame(file);
+            check(!result.success && state(g).equals(before), "중복 키가 허용되거나 상태가 바뀜: " + duplicate);
+            check(result.message.contains("중복"), "중복 항목 오류 안내 누락");
+        }
+        Files.writeString(file, original, StandardCharsets.UTF_8);
+        check(g.loadGame(file).success && state(g).equals(before), "정상 저장 파일 복원 실패");
     }
 
     /** 실패 시 무한 반복하지 않도록 전투당 최대 행동 수를 제한한다. */

@@ -64,7 +64,7 @@ public final class SaveManager {
     static GameState load(Path path) throws IOException {
         if (path == null) throw new IllegalArgumentException("저장 경로가 필요합니다.");
         if (!Files.isRegularFile(path)) throw new IOException("저장 파일이 없거나 일반 파일이 아닙니다.");
-        Properties data = new Properties();
+        Properties data = new UniqueProperties();
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             data.load(reader);
         }
@@ -106,8 +106,22 @@ public final class SaveManager {
     private static String id(Region region) { return region.name().toLowerCase(Locale.ROOT); }
 
     private static Region region(String value) {
-        for (Region region : Region.values()) if (id(region).equals(value)) return region;
+        // 기존 소문자 저장 형식과 명세서의 enum 이름을 모두 읽는다.
+        for (Region region : Region.values()) if (region.name().equalsIgnoreCase(value.trim())) return region;
         throw new IllegalArgumentException("알 수 없는 지역 ID: " + value);
+    }
+
+    /** Properties의 기본 동작인 '마지막 값으로 덮어쓰기' 대신 손상된 입력을 거절한다. */
+    private static final class UniqueProperties extends Properties {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public synchronized Object put(Object key, Object value) {
+            if (containsKey(key)) {
+                throw new IllegalArgumentException("저장 항목이 중복되었습니다: " + key);
+            }
+            return super.put(key, value);
+        }
     }
 
     private static String encodeRegions(Set<Region> regions) {

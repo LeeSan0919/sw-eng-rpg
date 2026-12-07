@@ -298,7 +298,7 @@ classDiagram
 | 백엔드 | `BattleAction` | 전투 행동 열거형(`ATTACK`, `DEFEND`, `CALL_AI_AGENT`, `USE_RECOVERY`) | B |
 | 백엔드 | `ActionResult` | 전투 결과(`Outcome`, `EventType`, `Snapshot`, `BattleEvent`) 불변 객체 | B |
 | 백엔드 | `SaveManager` | `Properties` 직렬화·역직렬화, 사전 검증 및 `ATOMIC_MOVE` 원자적 저장 | B |
-| 테스트 | `BackendTest` | 백엔드 자동 회귀 테스트 8종 실행기 | B |
+| 테스트 | `BackendTest` | 백엔드 자동 회귀 테스트 10종 실행기 | B |
 
 ### 7.3. 상태 데이터의 제약
 
@@ -488,13 +488,13 @@ GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는�
 | `player.maxHp` | `120` | 최대 HP |
 | `player.strength` | `20` | 공격력 |
 | `inventory.recoveryCount` | `2` | 보유 수량 |
-| `world.currentRegionId` | `HIDEOUT` | 현재 위치 (`Region` enum 이름) |
-| `world.clearedRegionIds` | `WEB` | 공략 완료 지역 목록 |
-| `world.unlockedRegionIds` | `HIDEOUT,WEB` | 해금된 지역 목록(쉼표로 구분) |
+| `world.currentRegionId` | `hideout` | 현재 위치 (소문자 ID로 저장, 대소문자 모두 읽기 가능) |
+| `world.clearedRegionIds` | `web` | 공략 완료 지역 목록 |
+| `world.unlockedRegionIds` | `hideout,web,file,auth` | 해금된 지역 목록(쉼표로 구분) |
 
 - 저장 전 `decode`를 통해 직렬화 데이터의 유효성을 사전 검증한다.
 - `Files.createTempFile`로 임시 파일에 기록한 뒤 `StandardCopyOption.ATOMIC_MOVE`, `REPLACE_EXISTING`으로 원자적 교체를 수행하며, 원자적 이동을 지원하지 않는 위치에서는 원본을 삭제하지 않고 `IOException`을 발생시킨다.
-- 불러오기 시 필수 키 누락, 숫자 형식 오류, 정수 범위 초과, 알 수 없는 지역 ID, 중복 지역 ID를 모두 검사하여 검증이 끝난 뒤에만 게임 상태를 교체한다.
+- 불러오기 시 필수 키 누락, 숫자 형식 오류, 정수 범위 초과, 알 수 없는 지역 ID, 중복 지역 ID 및 중복 저장 항목 키를 모두 검사하여 검증이 끝난 뒤에만 게임 상태를 교체한다.
 
 ## 10. 화면 및 이미지 명세
 
@@ -628,7 +628,7 @@ stateDiagram-v2
 
 ### 12.2. 백엔드 자동 회귀 테스트 (`BackendTest.java`)
 
-외부 테스트 라이브러리 없이 임시 디렉터리 기반으로 아래 8개 자동 테스트를 실행해 백엔드 규칙과 예외 처리를 검증한다.
+외부 테스트 라이브러리 없이 임시 디렉터리 기반으로 아래 10개 자동 테스트를 실행해 백엔드 규칙과 예외 처리를 검증한다.
 
 1. `initialState`: 새 게임 초기 상태 검증
 2. `invalidActions`: AI 에이전트 충전 부족 및 연출 대기 중 중복 입력 차단 검증
@@ -638,6 +638,10 @@ stateDiagram-v2
 6. `roundTrip`: 파일 저장 후 복원 및 새 게임 초기화 왕복 검증
 7. `invalidSaves`: 손상·누락·변조된 저장 파일 로드 시 현재 상태 보호 검증
 8. `saveGuards`: 전투 중 저장 차단 및 쓰기 실패 방어 검증
+9. `regionIdCompatibility`: 기존 소문자·명세서 대문자 지역 ID 복원 및 대소문자 혼합 중복 지역 거절 검증
+10. `duplicateSaveKeys`: 같은 키가 반복된 저장 파일 거절 및 현재 게임 상태 보존 검증
+
+저장소 폴더에서 `test.bat`을 실행하면 전체 소스를 컴파일하고 위 10개 테스트를 실행한다. 실제 `saves/` 대신 테스트용 임시 폴더를 사용하고 검사 후 삭제한다.
 
 ## 13. 개발 및 협업 현황
 

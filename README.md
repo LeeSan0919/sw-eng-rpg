@@ -19,6 +19,17 @@ java -Dfile.encoding=UTF-8 -cp out swg_eng_rpg.Main
 - 반드시 저장소 폴더에서 실행한다. 그림(`images/`)과 저장 파일(`saves/`)을 실행한 폴더 기준으로 찾는다.
 - Windows 11, JDK 21에서 실행을 확인했다. 다른 환경은 확인하지 못했다.
 
+## 백엔드 테스트
+
+저장소 폴더의 `test.bat`을 더블클릭하면 전체 소스를 컴파일하고 10개 회귀 테스트를 실행한다. 정상 결과는 `10개 통과 / 0개 실패`이다. 테스트는 별도 임시 폴더를 사용하므로 기존 `saves/` 저장 파일은 변경하지 않는다.
+
+직접 실행하려면 다음 명령을 사용한다.
+
+```
+javac -encoding UTF-8 -d out *.java
+java -Dfile.encoding=UTF-8 -cp out swg_eng_rpg.BackendTest
+```
+
 ## 게임 방법
 
 모든 조작은 마우스로 한다.
