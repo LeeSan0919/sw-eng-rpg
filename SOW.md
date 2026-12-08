@@ -549,7 +549,7 @@ stateDiagram-v2
 
 ### 10.3. 이벤트별 연출 (`BattlePanel`)
 
-`ActionResult.events`를 앞에서부터 하나씩 표시한다. 한 이벤트마다 이미지 교체 → 로그 한 줄 추가 → 해당 이벤트의 `state`로 HP·충전 표시를 갱신하고, Swing `Timer`로 다음 이벤트로 넘어간다.
+`ActionResult.events`를 앞에서부터 하나씩 표시한다. 한 이벤트마다 이미지 교체 → 로그 한 줄 추가 → 해당 이벤트의 `state`로 HP·충전 표시를 갱신하고, Swing `Timer`로 다음 이벤트로 넘어간다. HP는 글자와 막대로 함께 보여 준다. 로그 한 줄은 말하는 쪽을 접두사로 구분한다(`> ` 해커, `< ` 적, `# ` 시스템).
 
 - `PLAYER_ATTACK`, `ENEMY_ATTACK`, `DEFEND`, `RECOVERY`: 600ms
 - `AI_AGENT`: 1500ms
@@ -558,15 +558,15 @@ stateDiagram-v2
 | EventType | 해커 쪽 | 적 쪽 | 로그·수치 |
 |---|---|---|---|
 | `PLAYER_ATTACK` | `hacker.attack` 이미지 | `enemyKey.hit` 이미지 | `message`, `damage` |
-| `DEFEND` | 기본 이미지 + 연두색 테두리 | 기본 이미지 | `message` |
+| `DEFEND` | 육각형 방어막(가운데에서 퍼졌다 흐려짐) + 연두색 테두리 | 기본 이미지 | `message` |
 | `AI_AGENT` | `hacker.ultimate` 이미지 | `enemyKey.hit` 이미지 | `message`, `damage` |
 | `RECOVERY` | 기본 이미지 + 연두색 테두리 | 기본 이미지 | `recovered` |
-| `ENEMY_ATTACK` | 기본 이미지 (방어 턴이면 연두색, 아니면 분홍색 테두리) | 기본 이미지 | `message`, `damage` |
+| `ENEMY_ATTACK` | 붉은 번쩍임·좌우 흔들림 + 테두리 (방어 턴이면 연두색, 아니면 분홍색) | 기본 이미지 | `message`, `damage` |
 | `VICTORY` | 기본 이미지 | `enemyKey.hit` 이미지 | `message` |
 | `DEFEAT` | 기본 이미지 + 회색 테두리 | 기본 이미지 | `message` |
 | `REWARD` | 변화 없음 | 변화 없음 | 경험치·레벨업 `message` |
 
-제안서와 다른 점: 제안서 3.3의 방어막 시각 효과, 7.4의 피격 충격 효과와 디지털 파편, 3.4의 AI 분석 진행 표시는 구현하지 않았다. 방어는 연두색 테두리와 로그 문구("방어막 전개")로, 피격은 붉은 색조 번쩍임으로, AI 진행 상태는 상단의 `AI n/3` 글자로 나타낸다.
+제안서와 다른 점: 7.4의 피격 충격 효과와 디지털 파편, 3.4의 AI 분석 진행 표시는 구현하지 않았다. 방어는 연두색 테두리, 해커 주위의 육각형 방어막(제안서 3.3의 주변 방어막을 육각형 격자로 구현), 로그 문구("방어막 전개")로, 피격은 붉은 색조 번쩍임과 해커의 좌우 흔들림으로, AI 진행 상태는 상단의 `AI n/3` 글자로 나타낸다.
 
 ### 10.4. 이미지 리소스 목록
 
@@ -576,7 +576,7 @@ stateDiagram-v2
 |---|---|---|
 | hacker.idle | 해커 기본 | 검은 후드, 하얀 가면의 해커-2.png |
 | hacker.attack | 해커 공격 | 형광 코드 발사하는 가면 해커-4.png |
-| hacker.ultimate | AI 에이전트 필살기(전체 화면) | 거대한 로봇과 복면 해커.png |
+| hacker.ultimate | AI 에이전트 필살기(해커 칸을 460×520으로 확대) | 거대한 로봇과 복면 해커.png |
 | firewall.idle | 방화벽 기본 | 방화벽_v2_현재.png |
 | antivirus.idle | 백신 프로그램 기본 | 백신 프로그램_v1_현재.png |
 | auth_guard.idle | 인증 관리자 기본 | 인증 관리자_v1_현재.png |
@@ -589,7 +589,7 @@ stateDiagram-v2
 - `네온 그린 해커 게임 플로차트.png`는 제안서용 그림이고, 라임색 방화벽 골렘 그림 2장은 게임에 쓰지 않아 `images/archive/`로 옮겼다.
 - 코드에서는 위 키로만 이미지를 찾고, 키와 파일 경로의 대응은 `ImageManager` 한 곳에 둔다. 파일 이름이 바뀌어도 이 한 곳만 고친다.
 - 적의 피격 그림은 `{적 키}.hit`으로 등록할 수 있다. 등록하지 않은 적(현재 네 적 모두)은 `ImageManager`가 `.idle` 그림에 붉은 색조를 입혀 대신하고, `BattlePanel`이 이 그림과 평상시 그림을 120ms 간격으로 번갈아 보여 번쩍이게 한다.
-- 보스(`core_guard`)만 전투 화면에서 더 크게(460×420) 그린다.
+- 전투 화면의 일반 적 칸은 460×400이고, 보스(`core_guard`)는 460×500으로 가장 크게 그린다. 이 크기를 쓰려고 창 최소 크기를 960×760으로 정했다(`GameFrame`).
 - 첫 방화벽 그림 2장(`핑크 방화벽의 거구 히어로.png`, `방화벽, 강타에 날아가다 (1).png`)은 제안서가 링크하므로 `images/`에 그대로 두고 게임에서는 쓰지 않는다.
 
 ### 10.5. GUI 설계 근거

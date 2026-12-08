@@ -188,13 +188,19 @@ public final class HideoutPanel extends JPanel {
         }
     }
 
-    /** 0~1 비율을 보여 주는 가로 막대. */
-    private static final class Bar extends JComponent {
+    /** 0~1 비율을 보여 주는 가로 막대. 굵기는 만들 때 정한다(기본 14px). */
+    static final class Bar extends JComponent {
+        private final int thickness;
         private double rate;
         private Color color = GameFrame.ACCENT;
 
         Bar() {
-            setPreferredSize(new Dimension(150, 16));
+            this(14);
+        }
+
+        Bar(int thickness) {
+            this.thickness = thickness;
+            setPreferredSize(new Dimension(150, thickness + 2));
         }
 
         void set(double rate, Color color) {
@@ -205,7 +211,7 @@ public final class HideoutPanel extends JPanel {
 
         @Override
         protected void paintComponent(Graphics g) {
-            int w = getWidth(), h = 14, y = (getHeight() - h) / 2;
+            int w = getWidth(), h = thickness, y = (getHeight() - h) / 2;
             g.setColor(SLOT);
             g.fillRect(0, y, w, h);
             g.setColor(color);
