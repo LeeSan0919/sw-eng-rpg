@@ -129,6 +129,7 @@ public final class GameFrame extends JFrame {
         if (started && !confirm("현재 진행을 초기화할까요? 기존 저장 파일은 유지됩니다.")) return;
         battle.cancel();
         game.startNewGame();
+        map.resetUnlockHistory();
         started = true;
         terminal.setText("새 게임을 시작했습니다.");
         showCurrentLocation();
@@ -273,6 +274,7 @@ public final class GameFrame extends JFrame {
                     terminal.setText(r.message);
                     if (r.success && loading) {
                         battle.cancel();
+                        map.resetUnlockHistory();
                         started = true;
                         showCurrentLocation();
                     } else if (!r.success) {

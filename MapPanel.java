@@ -189,6 +189,12 @@ public final class MapPanel extends JPanel {
         lastUnlocked = now;
     }
 
+    /** 새 게임·불러오기처럼 진행 상태가 통째로 바뀌면 이전 판과 비교하지 않도록 해금 기록과 진행 중인 연출을 지운다. */
+    public void resetUnlockHistory() {
+        lastUnlocked = null;
+        revealStart.clear();
+    }
+
     // ---- 선택과 확인 ----
 
     /** 지역을 고른다. 화살표가 그 위로 바로 옮겨 오고 고리가 한 번 퍼진다. 아직 접속하지 않는다. */

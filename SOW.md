@@ -368,6 +368,7 @@ classDiagram
     }
     class MapPanel {
         +update(GameView view) void
+        +resetUnlockHistory() void
     }
     class BattlePanel {
         -Timer timer
@@ -396,7 +397,7 @@ classDiagram
 |---|---|---|---|
 | `GameFrame` | `startNewGame`, `explore`, `moveTo`, `restAtHideout`, `openInventory`, `finishBattle`, `saveGame`, `loadGame` | `startNewGame`, `loadGame`, `saveGame`, `moveTo`, `restAtHideout`, `useRecoveryItem`, `getView` | `CardLayout`으로 `LOADING`·`START`·`HIDEOUT`·`MAP`·`BATTLE`·`RESULT` 전환 |
 | `HideoutPanel` | `update` | 없음 (`GameView` 수신) | 은신처 배경 위에 스테이터스 바 및 정비/탐험 버튼 배치 |
-| `MapPanel` | `update` | `GameFrame.moveTo` 위임 | 방향키·마우스로 지역 선택 및 해금 상태 표시 |
+| `MapPanel` | `update`, `resetUnlockHistory` | `GameFrame.moveTo` 위임 | 방향키·마우스로 지역 선택 및 해금 상태 표시 |
 | `BattlePanel` | `start`, `performBattleAction`, `play`, `finishPresentation`, `updateButtons`, `registerPresenters` | `performBattleAction`, `completeBattlePresentation`, `canAct`·`canCallAiAgent`·`canUseRecovery` | 8.2 절차를 `EventPresenter` 전략으로 구현 |
 | `InventoryPanel` | 생성자 및 버튼 이벤트 | `GameFrame.useRecoveryItem` 위임 | `GlassPane` 오버레이로 표시, 바깥 클릭·Esc로 닫기 |
 | `TerminalBar` | `setText` | 없음 | 하단 고정 터미널 스타일 안내 바 |
