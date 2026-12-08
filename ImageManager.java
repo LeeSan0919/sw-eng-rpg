@@ -21,6 +21,7 @@ public final class ImageManager {
         load("firewall.idle", "방화벽_v2_현재.png");
         load("antivirus.idle", "백신 프로그램_v1_현재.png");
         load("auth_guard.idle", "인증 관리자_v1_현재.png");
+        load("core_guard.idle", "중앙 보안 시스템_v1_현재.png");
         load("hideout.bg", "은신처_v3_현재.png");
         load("map.bg", "지도_v3_현재.png");
     }
@@ -57,13 +58,22 @@ public final class ImageManager {
         Graphics2D g = canvas.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         BufferedImage source = originals.get(key);
-        // 피격 그림(.hit)이 없는 적은 평상시 그림(.idle)으로 대신한다.
-        if (source == null && key.endsWith(".hit")) source = originals.get(key.replace(".hit", ".idle"));
+        // 피격 그림(.hit)이 없는 적은 평상시 그림(.idle)에 붉은 색조를 입혀 대신한다.
+        boolean tint = false;
+        if (source == null && key.endsWith(".hit")) {
+            source = originals.get(key.replace(".hit", ".idle"));
+            tint = source != null;
+        }
         if (source != null) {
             double ratio = Math.min((double) width/source.getWidth(), (double) height/source.getHeight());
             int w = Math.max(1, (int)(source.getWidth()*ratio));
             int h = Math.max(1, (int)(source.getHeight()*ratio));
             g.drawImage(source, (width-w)/2, (height-h)/2, w, h, null);
+            if (tint) { // SrcAtop: 그림이 있는 픽셀 위에만 칠해 투명 배경은 그대로 둔다.
+                g.setComposite(AlphaComposite.SrcAtop.derive(0.6f));
+                g.setColor(new Color(255, 40, 40));
+                g.fillRect(0, 0, width, height);
+            }
         } else {
             g.setColor(new Color(35, 39, 43)); g.fillRoundRect(10, 10, width-20, height-20, 24, 24);
             g.setColor(key.startsWith("hacker") ? GameFrame.ACCENT : new Color(255, 80, 170));

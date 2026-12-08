@@ -12,6 +12,11 @@ public final class BattlePanel extends JPanel {
     }
 
     private static final int IMAGE_WIDTH = 370, IMAGE_HEIGHT = 310;
+    /** 보스(중앙 보안 시스템)만 더 크게 그린다. 최소 창 크기(960x720)에서도 잘리지 않는 높이다. */
+    private static final int BOSS_WIDTH = 460, BOSS_HEIGHT = 420;
+    private static final String BOSS_KEY = "core_guard";
+    /** 번쩍임 한 단계의 길이(ms). 피격 → 평상시 → 피격 → 평상시 순으로 바뀐다. */
+    private static final int FLASH_MS = 120;
 
     /** 이벤트 한 개를 보여 주는 시간(ms). 화면을 보며 조정할 때는 여기만 바꾼다. */
     private static final EnumMap<ActionResult.EventType, Integer> DELAY_MS = new EnumMap<>(ActionResult.EventType.class);
@@ -35,6 +40,8 @@ public final class BattlePanel extends JPanel {
     private final EnumMap<ActionResult.EventType, EventPresenter> presenters = new EnumMap<>(ActionResult.EventType.class);
     private final JButton inventory = GameFrame.button("인벤토리");
     private Timer timer;
+    private Timer flashTimer;
+    private int flashStep;
     private boolean presenting;
     private int generation;
     private String enemyKey;
@@ -108,12 +115,12 @@ public final class BattlePanel extends JPanel {
         presenters.put(ActionResult.EventType.PLAYER_ATTACK, e -> {
             reset();
             hacker.setIcon(icon("hacker.attack"));
-            enemy.setIcon(icon(enemyKey + ".hit"));
+            flashEnemy();
         });
         presenters.put(ActionResult.EventType.AI_AGENT, e -> {
             reset();
             hacker.setIcon(icon("hacker.ultimate"));
-            enemy.setIcon(icon(enemyKey + ".hit"));
+            flashEnemy();
         });
         presenters.put(ActionResult.EventType.DEFEND, e -> {
             reset();
@@ -131,7 +138,7 @@ public final class BattlePanel extends JPanel {
         });
         presenters.put(ActionResult.EventType.VICTORY, e -> {
             reset();
-            enemy.setIcon(icon(enemyKey + ".hit"));
+            flashEnemy();
         });
         presenters.put(ActionResult.EventType.DEFEAT, e -> {
             reset();
@@ -159,6 +166,7 @@ public final class BattlePanel extends JPanel {
         generation++;
         if (timer != null) timer.stop();
         timer = null;
+        stopFlash();
         presenting = false;
     }
 
@@ -210,15 +218,39 @@ public final class BattlePanel extends JPanel {
         else updateButtons();
     }
 
+    /** 적이 맞았을 때 피격 그림(없으면 붉은 색조 그림)과 평상시 그림을 번갈아 보여 번쩍이게 한다. */
+    private void flashEnemy() {
+        enemy.setIcon(enemyIcon(".hit"));
+        flashTimer = new Timer(FLASH_MS, e -> {
+            flashStep++;
+            enemy.setIcon(enemyIcon(flashStep % 2 == 0 ? ".hit" : ".idle"));
+            if (flashStep >= 3) stopFlash();
+        });
+        flashStep = 0;
+        flashTimer.start();
+    }
+
+    private void stopFlash() {
+        if (flashTimer != null) flashTimer.stop();
+        flashTimer = null;
+    }
+
     private void reset() {
+        stopFlash();
         hacker.setIcon(icon("hacker.idle"));
-        enemy.setIcon(icon(enemyKey + ".idle"));
+        enemy.setIcon(enemyIcon(".idle"));
         hacker.setBorder(null);
         enemy.setBorder(null);
     }
 
     private ImageIcon icon(String key) {
         return images.get(key, IMAGE_WIDTH, IMAGE_HEIGHT);
+    }
+
+    /** 적 그림. suffix는 ".idle" 또는 ".hit"이다. */
+    private ImageIcon enemyIcon(String suffix) {
+        boolean boss = BOSS_KEY.equals(enemyKey);
+        return images.get(enemyKey + suffix, boss ? BOSS_WIDTH : IMAGE_WIDTH, boss ? BOSS_HEIGHT : IMAGE_HEIGHT);
     }
 
     private static javax.swing.border.Border border(Color color) {
