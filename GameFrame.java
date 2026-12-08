@@ -64,7 +64,7 @@ public final class GameFrame extends JFrame {
     public void rest(){if(busy)return;message.setText(game.restAtHideout().message);showCurrent();}
     public void openInventory(){
         if(busy||!started||(game.isInBattle()&&battle.isPresenting()))return;
-        GameManager.GameView v=game.getView();boolean usable=v.inBattle?game.canUseRecovery():v.hp>0&&v.hp<v.maxHp&&v.recoveryCount>0;
+        GameManager.GameView v=game.getView();boolean usable=v.inBattle?game.canUseRecovery():v.canUseRecoveryItem;
         setGlassPane(new InventoryPanel(this,v,usable));getGlassPane().setVisible(true);getGlassPane().requestFocusInWindow();
     }
     public void closeOverlay(){if(!busy){getGlassPane().setVisible(false);root.requestFocusInWindow();}}

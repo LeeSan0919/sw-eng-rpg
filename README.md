@@ -66,13 +66,14 @@ java -Dfile.encoding=UTF-8 -cp out swg_eng_rpg.BackendTest
 |---|---|---|
 | 진입점 | `Main` | 게임 창을 연다 |
 | 화면 | `GameFrame` | 창 하나에서 화면을 바꾼다. 게임 규칙은 `GameManager`를 통해서만 처리한다 |
-| 화면 | `HideoutPanel`, `MapPanel`, `BattlePanel`, `InventoryPanel` | 은신처, 지도, 전투 화면과 전투·지도 위에 덮는 인벤토리 |
+| 화면 | `HideoutPanel`, `MapPanel`, `BattlePanel`, `InventoryPanel`, `TerminalBar` | 은신처, 지도, 전투 화면과 전투·지도 위에 덮는 인벤토리, 하단 터미널 안내 바 |
 | 화면 | `ImageManager` | 그림을 한 번 읽어 두고 다시 쓴다. 없으면 대체 그림을 보여 준다 |
 | 규칙 | `GameManager` | 화면이 부르는 하나뿐인 창구. 이동, 전투, 정비, 저장·불러오기 |
 | 규칙 | `BattleManager`, `GameState`, `Region`, `Inventory` | 전투 진행, 게임 상태, 지역과 해금 조건, 도구 |
 | 규칙 | `GameCharacter`, `Hacker`, `SecurityProgram` | 캐릭터(해커와 적) |
 | 규칙 | `SaveManager`, `ActionResult`, `BattleAction` | 저장 형식, 전투 결과, 전투 행동 종류 |
-| 그 밖 | `images/`, `run.bat` | 그림, 실행 파일 |
+| 테스트 | `BackendTest` | 백엔드 회귀 테스트 10개(`test.bat`으로 실행) |
+| 그 밖 | `images/`, `run.bat`, `test.bat` | 그림, 실행·테스트 파일 |
 
 패키지 이름은 `swg_eng_rpg`이다. 설계 문서는 `SOW.md`(작업 명세서), 제안서는 `proposal.md`에 있다.
 
@@ -87,5 +88,8 @@ java -Dfile.encoding=UTF-8 -cp out swg_eng_rpg.BackendTest
 ## 알려진 한계
 
 - 적의 피격 그림은 따로 없다. 맞으면 평상시 그림에 붉은 색조를 입혀 번쩍인다(코드로 처리).
+- 방어는 연두색 테두리와 로그 문구("방어막 전개")로만 보여 준다. 제안서의 방어막 시각 효과는 없다.
+- 피격 충격 효과와 디지털 파편은 없다. 제안서 7.4의 연출은 붉은 번쩍임으로 대신한다.
+- AI 에이전트 충전은 상단의 `AI n/3` 글자로만 보여 준다. 진행 막대는 없다.
 - 클리어 화면이 따로 없다. 중앙 서버를 공략하면 결과 화면에 "모든 시스템 공략 완료"가 나온다.
 - 은신처와 지도 그림은 AI 이미지 생성 도구로 만들었다.

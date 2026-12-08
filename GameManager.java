@@ -61,6 +61,17 @@ public class GameManager {
         return battle != null && battle.canUseRecovery();
     }
 
+    // 은신처 [정비] 버튼용 조회. restAtHideout()과 같은 조건이다.
+    public boolean canRest() {
+        return !isInBattle() && state.getCurrentRegion() == Region.HIDEOUT
+                && state.player().getHealthPoint() < state.player().getMaxHealthPoint();
+    }
+
+    // 전투 밖 인벤토리 [사용] 버튼용 조회. useRecoveryItem()과 같은 조건이다.
+    public boolean canUseRecoveryItem() {
+        return !isInBattle() && state.inventory().canUseRecovery(state.player());
+    }
+
     public OperationResult moveTo(Region target) {
         if (isInBattle()) return result(false, "전투 중에는 이동할 수 없습니다.");
         if (target == null) return result(false, "지역을 선택하세요.");
@@ -147,7 +158,7 @@ public class GameManager {
         return result(true, "복구 프로그램 사용: 체력 +" + recovered);
     }
 
-    public GameView getView() { return new GameView(state, isInBattle()); }
+    public GameView getView() { return new GameView(state, isInBattle(), canRest(), canUseRecoveryItem()); }
 
     private OperationResult result(boolean success, String message) {
         return new OperationResult(success, message, getView());
@@ -159,10 +170,10 @@ public class GameManager {
         public final int hp, maxHp, strength, level, recoveryCount;
         public final long experience, requiredExperience;
         public final Region currentRegion;
-        public final boolean inBattle, gameCleared;
+        public final boolean inBattle, gameCleared, canRest, canUseRecoveryItem;
         public final Set<Region> unlockedRegions, clearedRegions;
 
-        private GameView(GameState state, boolean inBattle) {
+        private GameView(GameState state, boolean inBattle, boolean canRest, boolean canUseRecoveryItem) {
             Hacker player = state.player();
             playerName = player.getName();
             hp = player.getHealthPoint();
@@ -175,6 +186,8 @@ public class GameManager {
             currentRegion = state.getCurrentRegion();
             this.inBattle = inBattle;
             gameCleared = state.isGameCleared();
+            this.canRest = canRest;
+            this.canUseRecoveryItem = canUseRecoveryItem;
             EnumSet<Region> unlocked = EnumSet.noneOf(Region.class);
             for (Region region : Region.values()) {
                 if (state.isUnlocked(region)) unlocked.add(region);

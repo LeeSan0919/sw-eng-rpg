@@ -2,7 +2,7 @@
 
 - 문서 버전: 1.0 (최종 구현 기준)
 - 최초 작성일: 2026-11-26
-- 최종 수정일: 2026-12-07
+- 최종 수정일: 2026-12-08
 - 개발 언어: Java (JDK 21 이상, Windows 11 기준)
 - 패키지: `swg_eng_rpg`
 - 저장소: https://github.com/LeeSan0919/sw-eng-rpg
@@ -404,7 +404,7 @@ classDiagram
 
 GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는다. 버튼 활성화도 화면이 직접 계산하지 않고 `canAct()` 등 백엔드 조회 결과를 따른다.
 
-현재 예외: 전투 밖의 은신처 [정비]와 인벤토리 [사용] 버튼은 `GameManager`에 대응하는 조회 메서드가 없어, `GameView`의 체력·보유 수량으로 화면이 활성화 여부를 정한다(`GameFrame.openInventory`, `HideoutPanel.update`). 버튼이 잘못 켜져도 `restAtHideout()`·`useRecoveryItem()`이 실행할 때 다시 검사하므로 규칙은 백엔드에서 지켜진다. 조회 메서드(예: `canRest()`, `canUseRecoveryItem()`)를 추가하면 이 예외를 없앤다.
+은신처 [정비]와 인벤토리 [사용] 버튼의 활성화도 백엔드가 정한다. `GameManager.canRest()`와 `canUseRecoveryItem()`의 값을 `GameView`의 `canRest`, `canUseRecoveryItem`으로 실어 보내므로, 화면(`HideoutPanel.update`, `GameFrame.openInventory`)은 조건을 계산하지 않는다.
 
 ## 8. 프런트엔드·백엔드 인터페이스
 
@@ -441,7 +441,7 @@ GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는�
 | `GameManager` 메서드 | 반환형 | 계약 |
 |---|---|---|
 | `startNewGame()` | `void` | 플레이 상태를 초기화; 진행 중 게임 교체는 UI 확인 이후 수행 |
-| `getView()` | `GameView` | 플레이어·위치·지역 상태·수량의 읽기 전용 복사 |
+| `getView()` | `GameView` | 플레이어·위치·지역 상태·수량과 버튼 활성화 값(`canRest`, `canUseRecoveryItem`)의 읽기 전용 복사 |
 | `moveTo(Region target)` | `OperationResult` | 접근 검증 후 이동; 미공략 전투 지역이면 전투 시작 |
 | `isInBattle()` | `boolean` | 진행 중인 전투가 있으면 `true` |
 | `performBattleAction(BattleAction action)` | `ActionResult` | 현재 `BattleManager`에 위임 |
@@ -452,6 +452,8 @@ GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는�
 | `canAct()` | `boolean` | 진행 중인 전투가 있고 연출 대기 중이 아니면 `true`, 전투 밖이면 `false` |
 | `canCallAiAgent()` | `boolean` | `canAct()`가 `true`이고 충전이 3이면 `true` |
 | `canUseRecovery()` | `boolean` | `canAct()`가 `true`이고 복구 프로그램을 쓸 수 있으면 `true` |
+| `canRest()` | `boolean` | 전투 밖이고 은신처에 있고 체력이 최대보다 낮으면 `true`(`restAtHideout()`과 같은 조건) |
+| `canUseRecoveryItem()` | `boolean` | 전투 밖이고 복구 프로그램을 쓸 수 있으면 `true`(`useRecoveryItem()`과 같은 조건) |
 | `restAtHideout()` | `OperationResult` | 위치·전투 상태 확인 후 최대 체력까지 회복 |
 | `useRecoveryItem()` | `OperationResult` | 전투 밖 회복; 전투 중은 `performBattleAction` 사용 |
 | `saveGame(Path path)` | `OperationResult` | 전투 밖 상태 검증 후 `SaveManager.save` 수행 |
@@ -476,7 +478,7 @@ GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는�
 
 - **Facade 패턴 (`GameManager`)**: GUI가 `BattleManager`·`GameState`·`Inventory`·`SaveManager`의 세부 구현을 알지 못해도 단일 진입점으로 전체 게임 흐름을 제어한다.
 - **Strategy 패턴 (`BattlePanel.EventPresenter`)**: `BattlePanel` 내부에 `EventPresenter` 인터페이스를 정의하고 `EnumMap<ActionResult.EventType, EventPresenter>`에 이벤트별 연출 객체를 등록해, 조건문 분기 없이 이벤트 타입에 맞는 연출을 실행한다.
-- **Observer 패턴 (Swing `ActionListener` / `WindowListener`)**: Swing 버튼과 창 이벤트는 리스너 등록 기반으로 입력을 수신하고, 화면 갱신은 `GameFrame`이 화면 전환(`showCurrent`, `finishBattle`) 시 `HideoutPanel.update(GameView)`·`MapPanel.update(GameView)`를 호출하여 동기화한다.
+- **Observer 패턴 (Swing `ActionListener` / `WindowListener`)**: 버튼과 창 이벤트는 Swing 리스너 등록 구조로 입력을 받는다. 화면 갱신은 옵저버 구조가 아니라, `GameFrame`이 화면을 보여 줄 때(`showCurrent`, `finishBattle`) `HideoutPanel.update(GameView)`·`MapPanel.update(GameView)`를 직접 호출한다.
 
 ## 9. 저장 데이터 설계 (`SaveManager`)
 
@@ -563,6 +565,8 @@ stateDiagram-v2
 | `VICTORY` | 기본 이미지 | `enemyKey.hit` 이미지 | `message` |
 | `DEFEAT` | 기본 이미지 + 회색 테두리 | 기본 이미지 | `message` |
 | `REWARD` | 변화 없음 | 변화 없음 | 경험치·레벨업 `message` |
+
+제안서와 다른 점: 제안서 3.3의 방어막 시각 효과, 7.4의 피격 충격 효과와 디지털 파편, 3.4의 AI 분석 진행 표시는 구현하지 않았다. 방어는 연두색 테두리와 로그 문구("방어막 전개")로, 피격은 붉은 색조 번쩍임으로, AI 진행 상태는 상단의 `AI n/3` 글자로 나타낸다.
 
 ### 10.4. 이미지 리소스 목록
 

@@ -113,9 +113,9 @@ public final class HideoutPanel extends JPanel {
 
     public void update(GameManager.GameView v) {
         status.update(v);
-        // 조건을 화면이 직접 계산한다. GameManager 조회로 옮기는 것은 별도 작업(SOW 8.4).
-        rest.setEnabled(v.hp < v.maxHp);
-        inventory.update(v.recoveryCount, v.hp > 0 && v.hp < v.maxHp && v.recoveryCount > 0);
+        // 버튼 활성화는 GameManager가 정한 값(canRest, canUseRecoveryItem)을 그대로 쓴다.
+        rest.setEnabled(v.canRest);
+        inventory.update(v.recoveryCount, v.canUseRecoveryItem);
     }
 
     // ---- 스테이터스 ----
