@@ -2,6 +2,9 @@
 
 2026 소프트웨어공학 기말 팀 프로젝트. 정보보안 콘셉트의 턴제 RPG이다. 해커가 가상의 네트워크를 돌며 보안 프로그램과 싸운다. Java Swing으로 만들었다.
 
+- 최종 발표 자료: [`final_presentation.pdf`](final_presentation.pdf)
+- 제안서: [`proposal.md`](proposal.md), 작업 명세서: [`SOW.md`](SOW.md)
+
 ## 실행 방법
 
 필요한 것: Windows, JDK 21 이상(명령 프롬프트에서 `javac`와 `java`가 실행되어야 한다).
