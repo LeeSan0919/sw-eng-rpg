@@ -2,6 +2,7 @@ package swg_eng_rpg;
 
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -65,6 +66,9 @@ public final class MapPanel extends JPanel {
     private final GameFrame frame;
     private final BufferedImage background;
     private BufferedImage scaled;
+    /** 연결선을 그릴 영역(노드 그림 영역을 뺀 나머지). 창 크기가 바뀔 때 prepareImages가 다시 만든다. */
+    private Area linkClip;
+    private int cachedW = -1, cachedH = -1;
     /** 잠긴 노드에 덧그릴 흑백 조각. 가장자리가 투명하게 흐려져 경계선이 보이지 않는다. */
     private final EnumMap<Region, BufferedImage> grayTiles = new EnumMap<>(Region.class);
     private final EnumMap<Region, Point> tileOrigin = new EnumMap<>(Region.class);
@@ -103,10 +107,10 @@ public final class MapPanel extends JPanel {
         topBar.add(info, BorderLayout.WEST);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         controls.setOpaque(false);
-        controls.add(small("인벤토리", e -> frame.openInventory()));
-        controls.add(small("저장", e -> frame.save()));
-        controls.add(small("불러오기", e -> frame.load()));
-        controls.add(small("새 게임", e -> frame.newGame()));
+        controls.add(smallButton("인벤토리", e -> frame.openInventory()));
+        controls.add(smallButton("저장", e -> frame.saveGame()));
+        controls.add(smallButton("불러오기", e -> frame.loadGame()));
+        controls.add(smallButton("새 게임", e -> frame.startNewGame()));
         topBar.add(controls, BorderLayout.EAST);
         add(topBar);
         add(card);
@@ -117,7 +121,7 @@ public final class MapPanel extends JPanel {
             plate.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (e.getClickCount() >= 2) confirm();
+                    if (e.getClickCount() >= 2) moveToSelected();
                 }
             });
             plates.put(r, plate);
@@ -130,13 +134,13 @@ public final class MapPanel extends JPanel {
                 Region r = regionAt(e.getPoint());
                 if (r == null) return;
                 select(r);
-                if (e.getClickCount() >= 2) confirm();
+                if (e.getClickCount() >= 2) moveToSelected();
             }
         });
         bindKeys();
     }
 
-    private static JButton small(String text, java.awt.event.ActionListener action) {
+    private static JButton smallButton(String text, ActionListener action) {
         JButton b = GameFrame.button(text);
         b.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
         b.setFocusable(false); // 키보드는 지도가 받는다(버튼이 Enter를 가로채지 않게)
@@ -155,6 +159,13 @@ public final class MapPanel extends JPanel {
         revealNewlyUnlocked(v);
         selected = v.currentRegion;
         selectStart = 0;
+        refreshPlates(v);
+        refreshCard();
+        repaint();
+    }
+
+    /** 지역 이름표의 글자, 잠김·공략·현재 위치 상태를 게임 상태대로 맞춘다. */
+    private void refreshPlates(GameManager.GameView v) {
         for (Region r : Region.values()) {
             boolean unlocked = v.unlockedRegions.contains(r);
             String state = v.clearedRegions.contains(r) ? "공략 완료" : unlocked ? "접근 가능" : "잠김";
@@ -166,8 +177,6 @@ public final class MapPanel extends JPanel {
             plate.selected = r == selected;
             plate.setToolTipText(r.getUnlockCondition());
         }
-        refreshCard();
-        repaint();
     }
 
     /** 새로 열린 지역은 흑백에서 컬러로 번지게 한다. 처음 보여 줄 때(비교할 이전 상태가 없을 때)는 하지 않는다. */
@@ -195,8 +204,8 @@ public final class MapPanel extends JPanel {
     }
 
     /** 고른 지역에 접속한다(전투 시작, 은신처 이동 등은 GameFrame과 GameManager가 처리한다). 잠긴 지역은 접속하지 않는다. */
-    private void confirm() {
-        if (blocked() || selected == null || !isUnlocked(selected)) return;
+    private void moveToSelected() {
+        if (inputBlocked() || selected == null || !isUnlocked(selected)) return;
         frame.moveTo(selected);
     }
 
@@ -205,7 +214,7 @@ public final class MapPanel extends JPanel {
     }
 
     /** 지도가 안 보이거나(다른 화면이 떠 있음) 인벤토리·파일 작업 덮개가 열려 있으면 키보드 입력을 무시한다. */
-    private boolean blocked() {
+    private boolean inputBlocked() {
         return !isVisible() || frame.getGlassPane().isVisible();
     }
 
@@ -244,7 +253,7 @@ public final class MapPanel extends JPanel {
         bind(in, actions, KeyEvent.VK_RIGHT, "right", () -> moveSelection(1, 0));
         bind(in, actions, KeyEvent.VK_UP, "up", () -> moveSelection(0, -1));
         bind(in, actions, KeyEvent.VK_DOWN, "down", () -> moveSelection(0, 1));
-        bind(in, actions, KeyEvent.VK_ENTER, "confirm", this::confirm);
+        bind(in, actions, KeyEvent.VK_ENTER, "moveToSelected", this::moveToSelected);
     }
 
     private void bind(InputMap in, ActionMap actions, int key, String name, Runnable run) {
@@ -252,7 +261,7 @@ public final class MapPanel extends JPanel {
         actions.put(name, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (!blocked()) run.run();
+                if (!inputBlocked()) run.run();
             }
         });
     }
@@ -299,11 +308,11 @@ public final class MapPanel extends JPanel {
         return (int) Math.round((getHeight() - IMAGE_H * scale()) / 2);
     }
 
-    private int sx(double imageX) {
+    private int screenX(double imageX) {
         return originX() + (int) Math.round(imageX * scale());
     }
 
-    private int sy(double imageY) {
+    private int screenY(double imageY) {
         return originY() + (int) Math.round(imageY * scale());
     }
 
@@ -312,9 +321,9 @@ public final class MapPanel extends JPanel {
         topBar.setBounds(28, 18, Math.max(0, getWidth() - 56), 70);
         for (Region r : Region.values()) {
             int[] n = NODE.get(r);
-            int x = sx((n[0] + n[2]) / 2.0) - PLATE_W / 2;
+            int x = screenX((n[0] + n[2]) / 2.0) - PLATE_W / 2;
             x = Math.max(8, Math.min(getWidth() - PLATE_W - 8, x));
-            plates.get(r).setBounds(x, sy(n[3]) + 6, PLATE_W, PLATE_H);
+            plates.get(r).setBounds(x, screenY(n[3]) + 6, PLATE_W, PLATE_H);
         }
         card.setBounds((getWidth() - CARD_W) / 2, getHeight() - CARD_H - 14, CARD_W, CARD_H);
     }
@@ -336,51 +345,70 @@ public final class MapPanel extends JPanel {
         g.dispose();
     }
 
-    /** 현재 창 크기에 맞춘 그림과 잠긴 노드용 흑백 조각을 만든다. 크기가 같으면 다시 만들지 않는다. */
+    /**
+     * 창 크기가 바뀔 때만 다시 만든다: 맞춘 그림, 잠긴 노드용 흑백 조각, 연결선 영역.
+     * 그림 좌표는 창 크기에만 따르므로 크기가 같은 동안에는 이 값들을 그대로 쓸 수 있다.
+     */
     private void prepareImages() {
-        if (background == null) return;
-        if (scaled != null && scaled.getWidth() == getWidth() && scaled.getHeight() == getHeight()) return;
-        scaled = new BufferedImage(getWidth(), getHeight(), BufferedImage.TYPE_INT_RGB);
-        Graphics2D s = scaled.createGraphics();
+        if (getWidth() == cachedW && getHeight() == cachedH) return;
+        cachedW = getWidth();
+        cachedH = getHeight();
+        grayTiles.clear();
+        tileOrigin.clear();
+        scaled = background == null ? null : scaledBackground();
+        if (scaled != null) {
+            for (Region r : Region.values()) buildGrayTile(r);
+        }
+        linkClip = new Area(new Rectangle(0, 0, getWidth(), getHeight()));
+        for (Region r : Region.values()) {
+            int[] n = nodeRect(r);
+            linkClip.subtract(new Area(new Rectangle(n[0], n[1], n[2] - n[0], n[3] - n[1])));
+        }
+    }
+
+    /** 창 크기에 맞춘 지도 그림. */
+    private BufferedImage scaledBackground() {
+        BufferedImage img = new BufferedImage(getWidth(), getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D s = img.createGraphics();
         s.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         s.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         s.setColor(GameFrame.BG);
         s.fillRect(0, 0, getWidth(), getHeight());
         s.drawImage(background, originX(), originY(), (int) Math.round(IMAGE_W * scale()), (int) Math.round(IMAGE_H * scale()), null);
         s.dispose();
-        grayTiles.clear();
-        tileOrigin.clear();
-        for (Region r : Region.values()) {
-            int[] n = nodeRect(r);
-            // 노드 영역 밖으로 번진 빛까지 덮도록 사방으로 넓힌다.
-            int x1 = Math.max(0, n[0] - TILE_PAD), y1 = Math.max(0, n[1] - TILE_PAD);
-            int x2 = Math.min(getWidth(), n[2] + TILE_PAD), y2 = Math.min(getHeight(), n[3] + TILE_PAD);
-            int w = x2 - x1, h = y2 - y1;
-            if (w <= 0 || h <= 0) continue;
-            BufferedImage tile = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    int rgb = scaled.getRGB(x1 + x, y1 + y);
-                    int lum = (int) (0.3 * ((rgb >> 16) & 255) + 0.59 * ((rgb >> 8) & 255) + 0.11 * (rgb & 255));
-                    int dim = (int) (lum * 0.6);
-                    // 안쪽은 흑백으로 덮고, 가장자리 TILE_FADE 픽셀 구간에서 서서히 투명해져 경계선이 보이지 않는다.
-                    // 화면 가장자리에 닿은 쪽은 흐리지 않고 끝까지 덮는다.
-                    int left = x1 == 0 ? NO_FADE : x, right = x2 == getWidth() ? NO_FADE : w - 1 - x;
-                    int top = y1 == 0 ? NO_FADE : y, bottom = y2 == getHeight() ? NO_FADE : h - 1 - y;
-                    int edge = Math.min(Math.min(left, right), Math.min(top, bottom));
-                    int alpha = Math.min(255, 255 * edge / TILE_FADE);
-                    tile.setRGB(x, y, (alpha << 24) | (dim << 16) | (dim << 8) | dim);
-                }
+        return img;
+    }
+
+    /** 지역 하나의 흑백 조각. 노드 영역 밖으로 번진 빛까지 덮도록 사방으로 넓히고, 가장자리는 투명하게 흐린다. */
+    private void buildGrayTile(Region r) {
+        int[] n = nodeRect(r);
+        int x1 = Math.max(0, n[0] - TILE_PAD), y1 = Math.max(0, n[1] - TILE_PAD);
+        int x2 = Math.min(getWidth(), n[2] + TILE_PAD), y2 = Math.min(getHeight(), n[3] + TILE_PAD);
+        int w = x2 - x1, h = y2 - y1;
+        if (w <= 0 || h <= 0) return;
+        BufferedImage tile = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int rgb = scaled.getRGB(x1 + x, y1 + y);
+                int lum = (int) (0.3 * ((rgb >> 16) & 255) + 0.59 * ((rgb >> 8) & 255) + 0.11 * (rgb & 255));
+                int dim = (int) (lum * 0.6);
+                // 안쪽은 흑백으로 덮고, 가장자리 TILE_FADE 픽셀 구간에서 서서히 투명해져 경계선이 보이지 않는다.
+                // 화면 가장자리에 닿은 쪽은 흐리지 않고 끝까지 덮는다.
+                int left = x1 == 0 ? NO_FADE : x, right = x2 == getWidth() ? NO_FADE : w - 1 - x;
+                int top = y1 == 0 ? NO_FADE : y, bottom = y2 == getHeight() ? NO_FADE : h - 1 - y;
+                int edge = Math.min(Math.min(left, right), Math.min(top, bottom));
+                int alpha = Math.min(255, 255 * edge / TILE_FADE);
+                tile.setRGB(x, y, (alpha << 24) | (dim << 16) | (dim << 8) | dim);
             }
-            grayTiles.put(r, tile);
-            tileOrigin.put(r, new Point(x1, y1));
         }
+        grayTiles.put(r, tile);
+        tileOrigin.put(r, new Point(x1, y1));
     }
 
     /** 노드 영역을 화면 좌표로 바꾸고 화면 안으로 자른다. {왼쪽, 위, 오른쪽, 아래} */
     private int[] nodeRect(Region r) {
         int[] n = NODE.get(r);
-        return new int[]{Math.max(0, sx(n[0])), Math.max(0, sy(n[1])), Math.min(getWidth(), sx(n[2])), Math.min(getHeight(), sy(n[3]))};
+        return new int[]{Math.max(0, screenX(n[0])), Math.max(0, screenY(n[1])), Math.min(getWidth(), screenX(n[2])), Math.min(getHeight(), screenY(n[3]))};
     }
 
     private int centerX(Region r) {
@@ -396,10 +424,10 @@ public final class MapPanel extends JPanel {
     /** from 지역을 공략했으면(은신처는 항상) 선이 켜진다. 아니면 어두운 점선이다. */
     private void drawLink(Graphics2D g, Link link) {
         boolean lit = view != null && (link.from == Region.HIDEOUT || view.clearedRegions.contains(link.from));
-        int ax = sx(centerX(link.from)), ay = sy(centerY(link.from));
-        int bx = sx(centerX(link.to)), by = sy(centerY(link.to));
+        int ax = screenX(centerX(link.from)), ay = screenY(centerY(link.from));
+        int bx = screenX(centerX(link.to)), by = screenY(centerY(link.to));
         if (Math.abs(ay - by) < 12) by = ay; // 거의 같은 높이면 계단 없이 직선으로 잇는다
-        int ex = sx(link.elbowX);
+        int ex = screenX(link.elbowX);
         int[] xs = {ax, ex, ex, bx}, ys = {ay, ay, by, by};
         if (lit) {
             g.setColor(new Color(180, 255, 65, 55));
@@ -440,15 +468,10 @@ public final class MapPanel extends JPanel {
         }
     }
 
-    /** 연결선을 그린다. 노드 그림 영역 안은 비워서 선이 노드 뒤로 지나가는 것처럼 보이게 한다. */
+    /** 연결선을 그린다. 노드 그림 영역 안은 비워서(linkClip) 선이 노드 뒤로 지나가는 것처럼 보이게 한다. */
     private void drawLinks(Graphics2D g) {
-        Area visible = new Area(new Rectangle(0, 0, getWidth(), getHeight()));
-        for (Region r : Region.values()) {
-            int[] n = nodeRect(r);
-            visible.subtract(new Area(new Rectangle(n[0], n[1], n[2] - n[0], n[3] - n[1])));
-        }
         Shape oldClip = g.getClip();
-        g.setClip(visible);
+        g.setClip(linkClip);
         for (Link link : LINKS) drawLink(g, link);
         g.setClip(oldClip);
     }
@@ -468,7 +491,7 @@ public final class MapPanel extends JPanel {
 
     private void drawRing(Graphics2D g, Region r, double p) {
         int[] n = NODE.get(r);
-        double cx = sx((n[0] + n[2]) / 2.0), cy = sy(n[1] + (n[3] - n[1]) * 0.62);
+        double cx = screenX((n[0] + n[2]) / 2.0), cy = screenY(n[1] + (n[3] - n[1]) * 0.62);
         double rx = (n[2] - n[0]) * scale() * (0.25 + 0.55 * p), ry = rx * 0.38;
         g.setStroke(new BasicStroke(3f));
         g.setColor(new Color(180, 255, 65, (int) (220 * (1 - p))));
@@ -488,8 +511,8 @@ public final class MapPanel extends JPanel {
         long now = System.nanoTime();
         double drop = selectStart == 0 ? 1 : Math.min(1, (now - selectStart) / 1e6 / DROP_MS);
         double bob = 3 * Math.sin(now / 1e9 * 4.5);
-        int cx = sx((n[0] + n[2]) / 2.0);
-        int top = sy(n[1] - 6) + (int) Math.round(bob - 22 * (1 - ease(drop)));
+        int cx = screenX((n[0] + n[2]) / 2.0);
+        int top = screenY(n[1] - 6) + (int) Math.round(bob - 22 * (1 - ease(drop)));
         g.setColor(new Color(180, 255, 65, 70));
         g.fillOval(cx - 17, top - 28, 34, 34);
         g.setColor(GameFrame.ACCENT);
@@ -525,7 +548,7 @@ public final class MapPanel extends JPanel {
             add(text, BorderLayout.CENTER);
             go.setFocusable(false);
             go.setPreferredSize(new Dimension(110, 44));
-            go.addActionListener(e -> confirm());
+            go.addActionListener(e -> moveToSelected());
             add(go, BorderLayout.EAST);
         }
 

@@ -19,7 +19,7 @@ public final class BattlePanel extends JPanel {
     private static final int IMAGE_WIDTH = 370, IMAGE_HEIGHT = 310;
     /** 일반 적 칸. 세로로 긴 그림(백신·인증)도 칸 높이를 채우도록 해 해커 칸보다 크게 잡는다. */
     private static final int ENEMY_WIDTH = 460, ENEMY_HEIGHT = 400;
-    /** 보스(중앙 보안 시스템)는 가장 크게 그린다. 최소 창(960x760)의 적 칸 높이(520)를 넘지 않는 값이다. */
+    /** 보스(중앙 보안 시스템)는 가장 크게 그린다. 최소 창(1040x760)의 적 칸 높이(520)를 넘지 않는 값이다. */
     private static final int BOSS_WIDTH = 460, BOSS_HEIGHT = 500;
     private static final String BOSS_KEY = "core_guard";
     /** 필살기 그림은 검은 바탕의 세로 포스터라 해커 칸 높이(최소 520)를 거의 다 채우도록 크게 그린다. */
@@ -77,7 +77,7 @@ public final class BattlePanel extends JPanel {
     private final EnumMap<ActionResult.EventType, EventPresenter> presenters = new EnumMap<>(ActionResult.EventType.class);
     private final JButton inventory = GameFrame.button("인벤토리");
     private Timer timer;
-    /** 적과 해커의 연출 타이머. reset()이 이전 연출을 멈추고, 새 연출이 이어서 시작한다. */
+    /** 적과 해커의 연출 타이머. resetScene()이 이전 연출을 멈추고, 새 연출이 이어서 시작한다. */
     private Timer enemyMotion, hackerMotion;
     private boolean presenting;
     private int generation;
@@ -165,7 +165,7 @@ public final class BattlePanel extends JPanel {
 
     private void addButton(JPanel panel, BattleAction action, String label) {
         JButton button = GameFrame.button(label);
-        button.addActionListener(e -> perform(action));
+        button.addActionListener(e -> performBattleAction(action));
         actions.put(action, button);
         panel.add(button);
     }
@@ -173,38 +173,38 @@ public final class BattlePanel extends JPanel {
     /** 이벤트 종류별 연출 표(SOW 10.3). 새 연출이 필요하면 여기에 한 줄 추가한다. */
     private void registerPresenters() {
         presenters.put(ActionResult.EventType.PLAYER_ATTACK, e -> {
-            reset();
-            hacker.setIcon(icon("hacker.attack"));
+            resetScene();
+            hacker.setIcon(hackerIcon("hacker.attack"));
             flashEnemy();
         });
         presenters.put(ActionResult.EventType.AI_AGENT, e -> {
-            reset();
+            resetScene();
             hacker.setIcon(images.get("hacker.ultimate", ULTIMATE_WIDTH, ULTIMATE_HEIGHT));
             flashEnemy();
         });
         presenters.put(ActionResult.EventType.DEFEND, e -> {
-            reset();
+            resetScene();
             defending = true;
-            hacker.setBorder(border(GameFrame.ACCENT));
+            hacker.setBorder(frameBorder(GameFrame.ACCENT));
             hackerGuard();
         });
         presenters.put(ActionResult.EventType.RECOVERY, e -> {
-            reset();
-            hacker.setBorder(border(GameFrame.ACCENT));
+            resetScene();
+            hacker.setBorder(frameBorder(GameFrame.ACCENT));
         });
         presenters.put(ActionResult.EventType.ENEMY_ATTACK, e -> {
-            reset();
+            resetScene();
             // ENEMY_ATTACK에는 방어 여부가 없어서, 같은 결과 앞쪽에 DEFEND가 있었는지로 판단한다.
-            hacker.setBorder(border(defending ? GameFrame.ACCENT : Color.PINK));
+            hacker.setBorder(frameBorder(defending ? GameFrame.ACCENT : Color.PINK));
             hackerHit();
         });
         presenters.put(ActionResult.EventType.VICTORY, e -> {
-            reset();
+            resetScene();
             flashEnemy();
         });
         presenters.put(ActionResult.EventType.DEFEAT, e -> {
-            reset();
-            hacker.setBorder(border(Color.GRAY));
+            resetScene();
+            hacker.setBorder(frameBorder(Color.GRAY));
         });
         // REWARD는 화면을 바꾸지 않아 승리 장면이 그대로 남는다.
         presenters.put(ActionResult.EventType.REWARD, e -> { });
@@ -215,8 +215,8 @@ public final class BattlePanel extends JPanel {
         enemyKey = game.getEnemyTypeId();
         log.setText("");
         title.setText(game.getView().currentRegion.getDisplayName() + " · " + game.getEnemyName());
-        reset();
-        display(game.getBattleSnapshot());
+        resetScene();
+        showSnapshot(game.getBattleSnapshot());
         updateButtons();
     }
 
@@ -232,11 +232,11 @@ public final class BattlePanel extends JPanel {
         presenting = false;
     }
 
-    public void perform(BattleAction action) {
+    public void performBattleAction(BattleAction action) {
         if (presenting || !game.isInBattle()) return;
         ActionResult result = game.performBattleAction(action);
         if (!result.success) {
-            append(result.message);
+            appendLog(result.message);
             updateButtons();
             return;
         }
@@ -250,29 +250,29 @@ public final class BattlePanel extends JPanel {
     private void play(ActionResult result, int index, int token) {
         if (token != generation || !game.isInBattle()) return;
         if (index == result.events.size()) {
-            finish(result);
+            finishPresentation(result);
             return;
         }
         ActionResult.BattleEvent event = result.events.get(index);
         EventPresenter presenter = presenters.get(event.type);
-        if (presenter == null) reset();
+        if (presenter == null) resetScene();
         else presenter.show(event);
-        display(event.state);
-        append(event.message, sideOf(event.type));
+        showSnapshot(event.state);
+        appendLog(event.message, sideOf(event.type));
         timer = new Timer(DELAY_MS.get(event.type), e -> play(result, index + 1, token));
         timer.setRepeats(false);
         timer.start();
     }
 
     /** 마지막 이벤트까지 보여 준 뒤 백엔드에 연출 완료를 알리고, 전투가 끝났으면 결과 화면으로 넘긴다. */
-    private void finish(ActionResult result) {
-        reset();
-        display(result.state);
+    private void finishPresentation(ActionResult result) {
+        resetScene();
+        showSnapshot(result.state);
         GameManager.OperationResult completed = game.completeBattlePresentation(result.state.turn);
         presenting = false;
         timer = null;
         if (!completed.success) {
-            append(completed.message);
+            appendLog(completed.message);
             updateButtons();
             return;
         }
@@ -290,7 +290,7 @@ public final class BattlePanel extends JPanel {
         hackerMotion = animate(4, k -> {
             boolean hit = k % 2 == 0;
             int shake = k == 3 ? 0 : hit ? -SHAKE_PX : SHAKE_PX;
-            hacker.setIcon(icon(hit ? "hacker.hit" : "hacker.idle"));
+            hacker.setIcon(hackerIcon(hit ? "hacker.hit" : "hacker.idle"));
             hacker.pose(shake, 0, 0);
         });
     }
@@ -307,16 +307,16 @@ public final class BattlePanel extends JPanel {
         hackerMotion = null;
     }
 
-    private void reset() {
+    private void resetScene() {
         stopMotions();
-        hacker.setIcon(icon("hacker.idle"));
+        hacker.setIcon(hackerIcon("hacker.idle"));
         hacker.pose(0, 0, 0);
         enemy.setIcon(enemyIcon(".idle"));
         hacker.setBorder(null);
         enemy.setBorder(null);
     }
 
-    private ImageIcon icon(String key) {
+    private ImageIcon hackerIcon(String key) {
         return images.get(key, IMAGE_WIDTH, IMAGE_HEIGHT);
     }
 
@@ -326,11 +326,11 @@ public final class BattlePanel extends JPanel {
         return images.get(enemyKey + suffix, boss ? BOSS_WIDTH : ENEMY_WIDTH, boss ? BOSS_HEIGHT : ENEMY_HEIGHT);
     }
 
-    private static javax.swing.border.Border border(Color color) {
+    private static javax.swing.border.Border frameBorder(Color color) {
         return BorderFactory.createLineBorder(color, 4);
     }
 
-    private void display(ActionResult.Snapshot s) {
+    private void showSnapshot(ActionResult.Snapshot s) {
         stats.setText("레벨 " + s.playerLevel
                 + "  |  AI " + s.charge + "/3"
                 + "  |  복구 " + s.recoveryCount + "개"
@@ -342,12 +342,12 @@ public final class BattlePanel extends JPanel {
         enemyBar.set((double) s.enemyHp / s.enemyMaxHp, ENEMY_COLOR);
     }
 
-    private void append(String message) {
-        append(message, Side.SYSTEM);
+    private void appendLog(String message) {
+        appendLog(message, Side.SYSTEM);
     }
 
     /** 로그 한 줄. 접두사와 색으로 말하는 쪽을 보여 준다(해커 터미널 로그 느낌). */
-    private void append(String message, Side side) {
+    private void appendLog(String message, Side side) {
         SimpleAttributeSet style = new SimpleAttributeSet();
         StyleConstants.setForeground(style, side.color);
         StyleConstants.setFontFamily(style, Font.MONOSPACED);

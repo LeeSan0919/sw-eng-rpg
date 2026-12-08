@@ -20,7 +20,7 @@ public final class HideoutPanel extends JPanel {
 
     private final BufferedImage background;
     private BufferedImage scaledBackground;
-    private final JButton rest = GameFrame.button("정비");
+    private final JButton restButton = GameFrame.button("정비");
     private final StatusBox status = new StatusBox();
     private final InventoryPanel.InventoryBox inventory;
 
@@ -29,7 +29,7 @@ public final class HideoutPanel extends JPanel {
         setLayout(new BorderLayout(0, 12));
         setBackground(GameFrame.BG);
         setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
-        inventory = new InventoryPanel.InventoryBox(frame::useRecovery, null);
+        inventory = new InventoryPanel.InventoryBox(frame::useRecoveryItem, null);
 
         add(buildTitle(), BorderLayout.NORTH);
         add(buildCenter(), BorderLayout.CENTER);
@@ -100,8 +100,8 @@ public final class HideoutPanel extends JPanel {
 
         JPanel restRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         restRow.setOpaque(false);
-        rest.addActionListener(e -> frame.rest());
-        restRow.add(rest);
+        restButton.addActionListener(e -> frame.restAtHideout());
+        restRow.add(restButton);
         bottom.add(restRow, BorderLayout.WEST);
 
         JButton explore = GameFrame.button("탐험 시작");
@@ -114,7 +114,7 @@ public final class HideoutPanel extends JPanel {
     public void update(GameManager.GameView v) {
         status.update(v);
         // 버튼 활성화는 GameManager가 정한 값(canRest, canUseRecoveryItem)을 그대로 쓴다.
-        rest.setEnabled(v.canRest);
+        restButton.setEnabled(v.canRest);
         inventory.update(v.recoveryCount, v.canUseRecoveryItem);
     }
 

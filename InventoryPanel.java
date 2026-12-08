@@ -25,7 +25,7 @@ public final class InventoryPanel extends JPanel {
         setLayout(new GridBagLayout());
 
         // 사용하기 전에 막부터 닫는다. 전투 중이면 바로 회복 연출이 보이고, 전투 밖이면 바뀐 수량이 뒤 화면에 반영된다.
-        InventoryBox box = new InventoryBox(() -> { frame.closeOverlay(); frame.useRecovery(); }, frame::closeOverlay);
+        InventoryBox box = new InventoryBox(() -> { frame.closeOverlay(); frame.useRecoveryItem(); }, frame::closeOverlay);
         box.update(view.recoveryCount, usable);
         add(box);
 
@@ -57,9 +57,9 @@ public final class InventoryPanel extends JPanel {
      * 지금 도구는 복구 프로그램 하나다.
      */
     static final class InventoryBox extends JPanel {
-        private final Slot first = new Slot(true);
-        private final JLabel owned = new JLabel();
-        private final JButton use = GameFrame.button("사용");
+        private final Slot recoverySlot = new Slot(true);
+        private final JLabel ownedLabel = new JLabel();
+        private final JButton useButton = GameFrame.button("사용");
 
         /**
          * @param onUse   사용 버튼을 눌렀을 때 할 일
@@ -96,7 +96,7 @@ public final class InventoryPanel extends JPanel {
             grid.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(DIM),
                     BorderFactory.createEmptyBorder(8, 8, 8, 8)));
-            grid.add(first);
+            grid.add(recoverySlot);
             for (int i = 1; i < 8; i++) grid.add(new Slot(false));
             return grid;
         }
@@ -115,18 +115,19 @@ public final class InventoryPanel extends JPanel {
             name.setPreferredSize(new Dimension(10, 30));
             detail.add(name, BorderLayout.NORTH);
 
-            JComponent icon = new JComponent() {
-                @Override
-                protected void paintComponent(Graphics g) {
-                    int size = Math.min(getHeight() - 8, 84);
-                    drawRecoveryIcon((Graphics2D) g, (getWidth() - size) / 2, (getHeight() - size) / 2, size);
-                }
-            };
-            detail.add(icon, BorderLayout.CENTER);
+            detail.add(new RecoveryIcon(), BorderLayout.CENTER);
 
             JPanel info = new JPanel(new BorderLayout(0, 4));
             info.setOpaque(false);
             info.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+            info.add(buildDescription(), BorderLayout.NORTH);
+            info.add(buildFooter(onUse, onClose), BorderLayout.SOUTH);
+            detail.add(info, BorderLayout.SOUTH);
+            return detail;
+        }
+
+        /** 도구 설명 글상자. */
+        private static JTextArea buildDescription() {
             JTextArea description = new JTextArea("체력을 최대 30 회복합니다. 전투 중 사용하면 한 턴을 씁니다.");
             description.setEditable(false);
             description.setFocusable(false);
@@ -138,33 +139,33 @@ public final class InventoryPanel extends JPanel {
             description.setBackground(new Color(10, 12, 10));
             description.setForeground(Color.WHITE);
             description.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-            info.add(description, BorderLayout.NORTH);
+            return description;
+        }
 
+        /** 보유 수량과 버튼. 시안처럼 [사용][닫기]를 한 줄에 두고, 닫기가 없으면 [사용]만 둔다. */
+        private JPanel buildFooter(Runnable onUse, Runnable onClose) {
             JPanel low = new JPanel(new GridLayout(0, 1, 0, 6));
             low.setOpaque(false);
             low.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, GameFrame.ACCENT));
-            owned.setForeground(GameFrame.ACCENT);
-            owned.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-            low.add(owned);
-            use.setBorder(BorderFactory.createLineBorder(GameFrame.ACCENT, 2));
-            use.addActionListener(e -> onUse.run());
+            ownedLabel.setForeground(GameFrame.ACCENT);
+            ownedLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+            low.add(ownedLabel);
+            useButton.setBorder(BorderFactory.createLineBorder(GameFrame.ACCENT, 2));
+            useButton.addActionListener(e -> onUse.run());
             if (onClose == null) {
-                low.add(use);
+                low.add(useButton);
             } else {
-                // 시안처럼 [사용][닫기]를 한 줄에 둔다.
                 JButton close = GameFrame.button("닫기");
                 close.setForeground(Color.WHITE);
                 close.setBorder(BorderFactory.createLineBorder(DIM, 2));
                 close.addActionListener(e -> onClose.run());
                 JPanel buttons = new JPanel(new GridLayout(1, 2, 6, 0));
                 buttons.setOpaque(false);
-                buttons.add(use);
+                buttons.add(useButton);
                 buttons.add(close);
                 low.add(buttons);
             }
-            info.add(low, BorderLayout.SOUTH);
-            detail.add(info, BorderLayout.SOUTH);
-            return detail;
+            return low;
         }
 
         @Override
@@ -186,9 +187,18 @@ public final class InventoryPanel extends JPanel {
 
         /** 보유 수량과 사용 가능 여부를 화면에 반영한다. 가능 여부는 호출하는 쪽(GameFrame·HideoutPanel)이 정해 넘긴다. */
         void update(int recoveryCount, boolean usable) {
-            first.setCount(recoveryCount);
-            owned.setText("보유 수량: " + recoveryCount);
-            use.setEnabled(usable);
+            recoverySlot.setCount(recoveryCount);
+            ownedLabel.setText("보유 수량: " + recoveryCount);
+            useButton.setEnabled(usable);
+        }
+    }
+
+    /** 상세 칸의 큰 복구 프로그램 그림. 칸 높이에 맞춰 최대 84px로 그린다. */
+    private static final class RecoveryIcon extends JComponent {
+        @Override
+        protected void paintComponent(Graphics g) {
+            int size = Math.min(getHeight() - 8, 84);
+            drawRecoveryIcon((Graphics2D) g, (getWidth() - size) / 2, (getHeight() - size) / 2, size);
         }
     }
 

@@ -353,15 +353,15 @@ classDiagram
     class GameFrame {
         -GameManager game
         -CardLayout cards
-        -TerminalBar message
-        +newGame() void
+        -TerminalBar terminal
+        +startNewGame() void
         +explore() void
         +moveTo(Region region) void
-        +rest() void
+        +restAtHideout() void
         +openInventory() void
         +finishBattle(ActionResult result, OperationResult completed) void
-        +save() void
-        +load() void
+        +saveGame() void
+        +loadGame() void
     }
     class HideoutPanel {
         +update(GameView view) void
@@ -374,7 +374,7 @@ classDiagram
         -boolean presenting
         -EnumMap~EventType, EventPresenter~ presenters
         +start() void
-        +perform(BattleAction action) void
+        +performBattleAction(BattleAction action) void
         +cancel() void
         +isPresenting() boolean
     }
@@ -394,11 +394,11 @@ classDiagram
 
 | 클래스 | 주요 메서드 | 호출하는 백엔드 API | 비고 |
 |---|---|---|---|
-| `GameFrame` | `newGame`, `explore`, `moveTo`, `rest`, `openInventory`, `finishBattle`, `save`, `load` | `startNewGame`, `loadGame`, `saveGame`, `moveTo`, `restAtHideout`, `useRecoveryItem`, `getView` | `CardLayout`으로 `LOADING`·`START`·`HIDEOUT`·`MAP`·`BATTLE`·`RESULT` 전환 |
+| `GameFrame` | `startNewGame`, `explore`, `moveTo`, `restAtHideout`, `openInventory`, `finishBattle`, `saveGame`, `loadGame` | `startNewGame`, `loadGame`, `saveGame`, `moveTo`, `restAtHideout`, `useRecoveryItem`, `getView` | `CardLayout`으로 `LOADING`·`START`·`HIDEOUT`·`MAP`·`BATTLE`·`RESULT` 전환 |
 | `HideoutPanel` | `update` | 없음 (`GameView` 수신) | 은신처 배경 위에 스테이터스 바 및 정비/탐험 버튼 배치 |
 | `MapPanel` | `update` | `GameFrame.moveTo` 위임 | 방향키·마우스로 지역 선택 및 해금 상태 표시 |
-| `BattlePanel` | `start`, `perform`, `play`, `finish`, `updateButtons`, `registerPresenters` | `performBattleAction`, `completeBattlePresentation`, `canAct`·`canCallAiAgent`·`canUseRecovery` | 8.2 절차를 `EventPresenter` 전략으로 구현 |
-| `InventoryPanel` | 생성자 및 버튼 이벤트 | `GameFrame.useRecovery` 위임 | `GlassPane` 오버레이로 표시, 바깥 클릭·Esc로 닫기 |
+| `BattlePanel` | `start`, `performBattleAction`, `play`, `finishPresentation`, `updateButtons`, `registerPresenters` | `performBattleAction`, `completeBattlePresentation`, `canAct`·`canCallAiAgent`·`canUseRecovery` | 8.2 절차를 `EventPresenter` 전략으로 구현 |
+| `InventoryPanel` | 생성자 및 버튼 이벤트 | `GameFrame.useRecoveryItem` 위임 | `GlassPane` 오버레이로 표시, 바깥 클릭·Esc로 닫기 |
 | `TerminalBar` | `setText` | 없음 | 하단 고정 터미널 스타일 안내 바 |
 | `ImageManager` | `original`, `get`, `getMissingFiles` | 없음 | `SwingWorker` 백그라운드 로드, 누락 시 대체 표시(NFR-02) |
 
@@ -478,7 +478,7 @@ GUI 클래스는 `Hacker`·`SecurityProgram` 객체를 필드로 갖지 않는�
 
 - **Facade 패턴 (`GameManager`)**: GUI가 `BattleManager`·`GameState`·`Inventory`·`SaveManager`의 세부 구현을 알지 못해도 단일 진입점으로 전체 게임 흐름을 제어한다.
 - **Strategy 패턴 (`BattlePanel.EventPresenter`)**: `BattlePanel` 내부에 `EventPresenter` 인터페이스를 정의하고 `EnumMap<ActionResult.EventType, EventPresenter>`에 이벤트별 연출 객체를 등록해, 조건문 분기 없이 이벤트 타입에 맞는 연출을 실행한다.
-- **Observer 패턴 (Swing `ActionListener` / `WindowListener`)**: 버튼과 창 이벤트는 Swing 리스너 등록 구조로 입력을 받는다. 화면 갱신은 옵저버 구조가 아니라, `GameFrame`이 화면을 보여 줄 때(`showCurrent`, `finishBattle`) `HideoutPanel.update(GameView)`·`MapPanel.update(GameView)`를 직접 호출한다.
+- **Observer 패턴 (Swing `ActionListener` / `WindowListener`)**: 버튼과 창 이벤트는 Swing 리스너 등록 구조로 입력을 받는다. 화면 갱신은 옵저버 구조가 아니라, `GameFrame`이 화면을 보여 줄 때(`showCurrentLocation`, `finishBattle`) `HideoutPanel.update(GameView)`·`MapPanel.update(GameView)`를 직접 호출한다.
 
 ## 9. 저장 데이터 설계 (`SaveManager`)
 
@@ -589,7 +589,7 @@ stateDiagram-v2
 - `네온 그린 해커 게임 플로차트.png`는 제안서용 그림이고, 라임색 방화벽 골렘 그림 2장은 게임에 쓰지 않아 `images/archive/`로 옮겼다.
 - 코드에서는 위 키로만 이미지를 찾고, 키와 파일 경로의 대응은 `ImageManager` 한 곳에 둔다. 파일 이름이 바뀌어도 이 한 곳만 고친다.
 - 적의 피격 그림은 `{적 키}.hit`으로 등록할 수 있다. 등록하지 않은 적(현재 네 적 모두)은 `ImageManager`가 `.idle` 그림에 붉은 색조를 입혀 대신하고, `BattlePanel`이 이 그림과 평상시 그림을 120ms 간격으로 번갈아 보여 번쩍이게 한다.
-- 전투 화면의 일반 적 칸은 460×400이고, 보스(`core_guard`)는 460×500으로 가장 크게 그린다. 이 크기를 쓰려고 창 최소 크기를 960×760으로 정했다(`GameFrame`).
+- 전투 화면의 일반 적 칸은 460×400이고, 보스(`core_guard`)는 460×500으로 가장 크게 그린다. 이 크기를 쓰려고 창 최소 크기를 1040×760으로 정했다(`GameFrame`). 폭 1040은 은신처 화면의 스테이터스와 인벤토리가 겹치지 않는 최소 폭이다.
 - 첫 방화벽 그림 2장(`핑크 방화벽의 거구 히어로.png`, `방화벽, 강타에 날아가다 (1).png`)은 제안서가 링크하므로 `images/`에 그대로 두고 게임에서는 쓰지 않는다.
 
 ### 10.5. GUI 설계 근거
