@@ -340,6 +340,7 @@ classDiagram
         class InventoryPanel
         class TerminalBar
         class ImageManager
+        class EventPresenter
     }
     namespace Backend_B {
         class GameManager
