@@ -191,7 +191,7 @@ classDiagram
     BattleManager --> Hacker
     BattleManager --> SecurityProgram
     BattleManager --> Inventory
-    BattleManager --> BattleAction
+    BattleManager ..> BattleAction
     BattleManager ..> ActionResult
     GameManager --> GameState
     GameManager --> BattleManager
@@ -200,7 +200,9 @@ classDiagram
     GameState --> Hacker
     GameState --> Inventory
     GameState --> Region
-    Main --> GameFrame
+    Region ..> SecurityProgram
+    SaveManager ..> GameState
+    Main ..> GameFrame
     GameFrame --> GameManager
     class GameCharacter {
         -String name
@@ -226,8 +228,8 @@ classDiagram
         -int recoveryCount
         +getRecoveryCount() int
         +canUseRecovery(GameCharacter target) boolean
-        +useRecovery(GameCharacter target) int
-        +addRecovery(int amount) int
+        ~useRecovery(GameCharacter target) int
+        ~addRecovery(int amount) int
     }
     class BattleManager {
         -int charge
@@ -255,6 +257,8 @@ classDiagram
         +getView() GameView
     }
     class GameState {
+        -Hacker player
+        -Inventory inventory
         -Region currentRegion
         -EnumSet~Region~ clearedRegions
         +isUnlocked(Region region) boolean
@@ -270,12 +274,14 @@ classDiagram
         +createEnemy() SecurityProgram
     }
     class SaveManager {
-        +save(Path path, GameState state)$ void
-        +load(Path path)$ GameState
+        ~save(Path path, GameState state)$ void
+        ~load(Path path)$ GameState
     }
 ```
 
-`Snapshot`과 `BattleEvent`는 `ActionResult` 내부의 변경 불가능한 중첩 클래스이다. GUI는 원본 캐릭터 참조 대신 이 데이터를 사용한다. `Inventory.useRecovery(GameCharacter)`는 같은 패키지의 게임 로직에서 호출한다.
+주요 멤버만 표시했다. `+`는 public, `-`는 private, `~`는 같은 패키지에서만 호출할 수 있는 멤버, `$`는 static이다. 실선 화살표(`-->`)는 필드로 가진 관계, 점선 화살표(`..>`)는 매개변수·반환값·생성으로만 쓰는 관계이다.
+
+`Snapshot`과 `BattleEvent`는 `ActionResult` 내부의 변경 불가능한 중첩 클래스이다. GUI는 원본 캐릭터 참조 대신 이 데이터를 사용한다. `Inventory.useRecovery(GameCharacter)`·`addRecovery(int)`와 `SaveManager.save`·`load`는 같은 패키지의 게임 로직(`BattleManager`, `GameManager`)에서만 호출한다.
 
 ### 7.2. 전체 구현 클래스 구성 (20개 파일)
 
@@ -344,12 +350,18 @@ classDiagram
     GameFrame *-- BattlePanel
     GameFrame *-- TerminalBar
     GameFrame ..> InventoryPanel
+    GameFrame ..> ImageManager
     GameFrame --> GameManager
     BattlePanel --> GameManager
     BattlePanel ..> ActionResult
+    BattlePanel --> GameFrame
+    MapPanel --> GameFrame
+    HideoutPanel ..> GameFrame
+    InventoryPanel ..> GameFrame
     HideoutPanel ..> ImageManager
     MapPanel ..> ImageManager
-    BattlePanel ..> ImageManager
+    BattlePanel --> ImageManager
+    BattlePanel *-- EventPresenter
     class GameFrame {
         -GameManager game
         -CardLayout cards
@@ -359,6 +371,8 @@ classDiagram
         +moveTo(Region region) void
         +restAtHideout() void
         +openInventory() void
+        +closeOverlay() void
+        +useRecoveryItem() void
         +finishBattle(ActionResult result, OperationResult completed) void
         +saveGame() void
         +loadGame() void
@@ -379,6 +393,10 @@ classDiagram
         +cancel() void
         +isPresenting() boolean
     }
+    class EventPresenter {
+        <<interface>>
+        +show(BattleEvent event) void
+    }
     class InventoryPanel {
         +InventoryPanel(GameFrame frame, GameView view, boolean usable)
     }
@@ -390,12 +408,15 @@ classDiagram
         -Map~String, ImageIcon~ scaled
         +original(String key) BufferedImage
         +get(String key, int width, int height) ImageIcon
+        +getMissingFiles() List~String~
     }
 ```
 
+주요 멤버만 표시했고 기호는 7.1과 같다. `EventPresenter`는 `BattlePanel` 안의 private 인터페이스이다. `HideoutPanel`·`MapPanel`·`BattlePanel`·`InventoryPanel`이 `GameFrame`을 가리키는 화살표는 버튼 입력을 `GameFrame`의 메서드(`moveTo`, `restAtHideout`, `finishBattle`, `useRecoveryItem` 등)로 넘기는 관계이다.
+
 | 클래스 | 주요 메서드 | 호출하는 백엔드 API | 비고 |
 |---|---|---|---|
-| `GameFrame` | `startNewGame`, `explore`, `moveTo`, `restAtHideout`, `openInventory`, `finishBattle`, `saveGame`, `loadGame` | `startNewGame`, `loadGame`, `saveGame`, `moveTo`, `restAtHideout`, `useRecoveryItem`, `getView` | `CardLayout`으로 `LOADING`·`START`·`HIDEOUT`·`MAP`·`BATTLE`·`RESULT` 전환 |
+| `GameFrame` | `startNewGame`, `explore`, `moveTo`, `restAtHideout`, `openInventory`, `closeOverlay`, `useRecoveryItem`, `finishBattle`, `saveGame`, `loadGame` | `startNewGame`, `loadGame`, `saveGame`, `moveTo`, `restAtHideout`, `useRecoveryItem`, `getView` | `CardLayout`으로 `LOADING`·`START`·`HIDEOUT`·`MAP`·`BATTLE`·`RESULT` 전환 |
 | `HideoutPanel` | `update` | 없음 (`GameView` 수신) | 은신처 배경 위에 스테이터스 바 및 정비/탐험 버튼 배치 |
 | `MapPanel` | `update`, `resetUnlockHistory` | `GameFrame.moveTo` 위임 | 방향키·마우스로 지역 선택 및 해금 상태 표시 |
 | `BattlePanel` | `start`, `performBattleAction`, `play`, `finishPresentation`, `updateButtons`, `registerPresenters` | `performBattleAction`, `completeBattlePresentation`, `canAct`·`canCallAiAgent`·`canUseRecovery` | 8.2 절차를 `EventPresenter` 전략으로 구현 |
@@ -634,7 +655,7 @@ stateDiagram-v2
 | T-14 | FR-13·14 | 저장 후 재실행 및 불러오기 | 플레이어·수량·위치·진행도 동일 |
 | T-15 | FR-14 | 파일 없음·손상·알 수 없는 버전 | 오류 안내, 기존 게임 상태 유지 |
 | T-16 | FR-03·04 | 패배 후 같은 지역 재도전 | 지역 미공략 유지, 새 적의 HP는 초기값 |
-| T-17 | 전투 통합 | 방화벽 예제 6턴 전투 | 승리 후 레벨 2, 경험치 20, HP 80/120, 공격력 20, 복구 2 |
+| T-17 | 전투 통합 | 방화벽 예제 6턴 전투 | 승리 후 레벨 2, 경험치 20, HP 80/120, 공격력 20, 복구 3(최초 공략 보상 포함) |
 
 ### 12.2. 백엔드 자동 회귀 테스트 (`BackendTest.java`)
 
@@ -661,7 +682,7 @@ stateDiagram-v2
 | 작업 명세서 초안 | `SOW.md` v0.1 | 공동 | 완료 |
 | 전투·성장·탐험·저장 | `GameManager`, `BattleManager`, `GameState`, `Region`, `SaveManager`, `BackendTest` | B | 구현 및 테스트 완료 |
 | GUI 및 연출 | `GameFrame`, `HideoutPanel`, `MapPanel`, `BattlePanel`, `InventoryPanel`, `TerminalBar`, `ImageManager` | A | 구현 완료 |
-| 통합·문서 최신화·발표 | `README.md`, `SOW.md` v1.0, 실행 데모 및 발표 자료 | 공동 | 진행 중 |
+| 통합·문서 최신화·발표 | `README.md`, `SOW.md` v1.0, 실행 데모 및 발표 자료 | 공동 | 완료 |
 
 문서와 코드는 Git으로 변경 이력을 관리하고 GitHub 저장소에서 공유한다. `Main.java`와 `GameManager` 인터페이스는 공동 규약에 따라 일관성을 유지한다.
 
